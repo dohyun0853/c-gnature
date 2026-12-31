@@ -1,5 +1,9 @@
 # 2026 C:gnature Awards
 
+[동계 LT 초대장과 롤링페이퍼](https://dohyun0853.github.io/c-gnature/lt/)
+
+초대장은 공개되며 편지함은 등록된 29명에게만 열립니다. 각자 한 칸에 글을 쓰고 자기 편지만 수정할 수 있습니다. 열어 둔 편지함은 약 3초마다 갱신됩니다. 초대장 파일은 `docs/lt`에서 직접 관리합니다. 명단과 인증 자료, 편지는 이 저장소에 넣지 마세요.
+
 [투표 사이트 열기](https://dohyun0853.github.io/c-gnature/) · [관리자 로그인](https://dohyun0853.github.io/c-gnature/admin/)
 
 [리허설 참가](https://dohyun0853.github.io/c-gnature/practice/) · [리허설 관리](https://dohyun0853.github.io/c-gnature/practice/admin/)

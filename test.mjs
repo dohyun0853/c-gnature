@@ -111,4 +111,42 @@ for(let idx=0;idx<=10;idx++){
 }
 assert.equal((await state()).phase,'ending')
 console.log('PASS: 290 votes / 10 rounds / automatic reveal / grand prize / credits')
+// Exercise two independent clients, ownership and concurrent edits on a fresh DB.
+db.exec(readFileSync('drizzle/0003_winter.sql','utf8'))
+const {createHmac}=await import('node:crypto')
+const winterCall=async(route,body={},token='',status=200,host=false)=>{
+ const headers={'X-Event':'signature','X-Pass':token}
+ if(host)headers['X-Host-Key']=hostKey
+ else headers.Origin='https://dohyun0853.github.io'
+ const result=await server.fetch(new Request('https://test.invalid/lt/'+route,{method:'POST',headers,body:JSON.stringify(body)}),env)
+ assert.equal(result.status,status,route)
+ if(!host)assert.equal(result.headers.get('Access-Control-Allow-Origin'),headers.Origin)
+ return result.json()
+}
+const pretend=i=>String(810101+i)
+const proofsLT=names.map((_,i)=>createHmac('sha256',env.ADMIN_DIGEST).update('winter-lt/v1/'+pretend(i)).digest('hex'))
+await winterCall('enroll',{proofs:proofsLT,names},'',200,true)
+await winterCall('board',{},'',401)
+await winterCall('login',{birth:'000000'},'',401)
+const clients=[]
+for(let i=0;i<29;i++){
+ const user=await winterCall('login',{birth:pretend(i)})
+ assert.equal(user.name,names[i]);clients.push(user.token)
+}
+await winterCall('save',{member:4,body:'first',revision:0},clients[0])
+const second=await winterCall('board',{},clients[1])
+assert.deepEqual(second.letters,[{member:0,name:names[0],body:'first',revision:1}])
+await winterCall('save',{body:'overlap',revision:0},clients[0],409)
+await winterCall('save',{body:'new',revision:1},clients[0])
+await winterCall('save',{body:'stale',revision:1},clients[0],409)
+await winterCall('save',{body:' ',revision:2},clients[0],400)
+await winterCall('save',{body:'a'.repeat(2001),revision:2},clients[0],400)
+for(let i=1;i<29;i++)await winterCall('save',{body:'letter '+i,revision:0},clients[i])
+const full=await winterCall('board',{},clients[0])
+assert.equal(full.letters.length,29)
+assert.equal(full.letters.find(a=>a.member===0).body,'new')
+assert.equal((await winterCall('board',{version:full.version},clients[0])).letters,undefined)
+await winterCall('logout',{},clients[0])
+await winterCall('board',{},clients[0],401)
+console.log('PASS: 29 winter letters, separate sessions, live reads, ownership, conflicts, logout')
 

@@ -26,6 +26,58 @@ function equal(a,b){
  for(let i=0;i<64;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i)
  return diff===0
 }
+// Winter LT has its own credentials, sessions and letters, independent of voting.
+async function winter(req,env,path,d,now,sql,provision) {
+ const db=env.DB
+ if(path==='/lt/enroll'){
+  need(await provision(),403)
+  need(Array.isArray(d.proofs)&&d.proofs.length===29&&new Set(d.proofs).size===29&&d.proofs.every(isKey))
+  const {names}=JSON.parse((await sql('SELECT data FROM event WHERE id=1').first()).data)
+  need(names.length===29&&JSON.stringify(names)===JSON.stringify(d.names),409)
+  need(!await sql('SELECT member FROM lt_people LIMIT 1').first(),409)
+  await db.batch(names.map((name,i)=>sql('INSERT INTO lt_people VALUES(?,?,?)',d.proofs[i],i,name)))
+  return ok()
+ }
+ if(path==='/lt/login'){
+  need(typeof d.birth==='string'&&/^[0-9]{6}$/.test(d.birth),400,'생년월일 6자리를 입력해 주세요.')
+  const source='lt-'+await digest(req.headers.get('CF-Connecting-IP')||'site')
+  const rate=await sql("SELECT 1 FROM attempts WHERE until_ms>? AND ((source=? AND count>=7) OR (source='lt-all' AND count>=45)) LIMIT 1",now,source).first()
+  need(!rate,429,'입력 오류가 반복됐어요. 5분 뒤 다시 시도해 주세요.')
+  need(isKey(env.ADMIN_DIGEST),503)
+  const key=await crypto.subtle.importKey('raw',encoder.encode(env.ADMIN_DIGEST),{name:'HMAC',hash:'SHA-256'},false,['sign'])
+  const proof=Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',key,encoder.encode('winter-lt/v1/'+d.birth))),b=>b.toString(16).padStart(2,'0')).join('')
+  const user=await sql('SELECT member,name FROM lt_people WHERE proof=?',proof).first()
+  if(!user){
+   await db.batch([source,'lt-all'].map(id=>sql('INSERT INTO attempts VALUES(?,1,?) ON CONFLICT(source) DO UPDATE SET count=CASE WHEN until_ms<=? THEN 1 ELSE count+1 END, until_ms=CASE WHEN until_ms<=? THEN excluded.until_ms ELSE until_ms END',id,now+300000,now,now)))
+   throw json({error:'등록된 생년월일을 확인해 주세요.'},401)
+  }
+  const token=random()
+  await db.batch([sql('DELETE FROM lt_sessions WHERE expires<=?',now),sql('INSERT INTO lt_sessions VALUES(?,?,?)',await digest(token),user.member,now+43200000)])
+  return json({...user,token})
+ }
+ const token=req.headers.get('X-Pass')
+ need(token&&token.length===72,401,'생년월일로 다시 입장해 주세요.')
+ const tag=await digest(token)
+ const user=await sql('SELECT member,name FROM lt_sessions JOIN lt_people USING(member) WHERE digest=? AND expires>?',tag,now).first()
+ need(user,401,'다시 입장해 주세요.')
+ if(path==='/lt/logout'){
+  await sql('DELETE FROM lt_sessions WHERE digest=?',tag).run()
+  return ok()
+ }
+ need(path==='/lt/save'||path==='/lt/board',404)
+ if(path==='/lt/save'){
+  need(typeof d.body==='string'&&d.body.trim()&&d.body.length<=2000&&!d.body.includes('\u0000'),400,'편지는 1~2,000자까지 작성할 수 있어요.')
+  need(Number.isSafeInteger(d.revision)&&d.revision>=0)
+  const ret=d.revision===0
+   ?await sql('INSERT OR IGNORE INTO lt_letters VALUES(?,?,1)',user.member,d.body.trim()).run()
+   :await sql('UPDATE lt_letters SET body=?,revision=revision+1 WHERE member=? AND revision=?',d.body.trim(),user.member,d.revision).run()
+  need(ret.meta.changes===1,409,'다른 창에서 글이 바뀌었어요. 편지를 다시 열어 최신 내용을 확인해 주세요.')
+ }
+ const version=(await sql('SELECT COALESCE(SUM(revision),0) AS v FROM lt_letters').first()).v
+ if(path==='/lt/board'&&version===d.version)return json({version,...user})
+ const row=await sql("SELECT json_group_array(json_object('member',member,'name',name,'body',body,'revision',revision)) AS letters FROM lt_letters JOIN lt_people USING(member)").first()
+ return json({...user,version,letters:JSON.parse(row.letters)})
+}
 async function handle(req,env){
  const url=new URL(req.url),db=env.DB
  const practice=url.pathname.startsWith('/practice/')
@@ -84,6 +136,7 @@ async function handle(req,env){
  need(length<65536,413)
  const d=await req.json()
  need(d&&typeof d==='object')
+ if(path.startsWith('/lt/'))return winter(req,env,path,d,now,sql,provision)
  if(path==='/host'){
   need(isKey(env.ADMIN_DIGEST),503)
   const source='host-'+await digest(req.headers.get('CF-Connecting-IP')||'site')
@@ -205,7 +258,7 @@ export default {async fetch(request,env){
  const origin=request.headers.get('Origin'),path=new URL(request.url).pathname
  const cross=origin===pages
  const permitted=path.startsWith('/practice/')?path.slice(9):path
- if(cross&& !(['/login','/state','/vote','/join'].includes(permitted)||/^\/media\/(p\d+\.jpg|v\d\.mp4)$/.test(permitted)))return json({error:'권한이 없습니다.'},403)
+ if(cross&& !(['/login','/state','/vote','/join','/lt/login','/lt/board','/lt/save','/lt/logout'].includes(permitted)||/^\/media\/(p\d+\.jpg|v\d\.mp4)$/.test(permitted)))return json({error:'권한이 없습니다.'},403)
  let result
  try{result=cross&&request.method==='OPTIONS'?new Response(null,{status:204}):await handle(request,env)}
  catch(e){result=e instanceof Response?e:json({error:'서버 연결을 확인해 주세요.'},500)}
