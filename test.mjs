@@ -7,7 +7,10 @@ const hash=s=>createHash('sha256').update(s).digest('hex')
 const hostKey=randomBytes(32).toString('hex')
 const db=new DatabaseSync(':memory:')
 db.exec(readFileSync('drizzle/0000_awards.sql','utf8'))
-const env={ADMIN_DIGEST:hash(hostKey),DB:{
+db.exec(readFileSync('drizzle/0001_operators.sql','utf8'))
+const setup=randomBytes(24).toString('hex'),password=randomBytes(18).toString('hex')
+let session=''
+const env={ADMIN_DIGEST:hash(hostKey),ENROLL_DIGEST:hash(setup),ENROLL_UNTIL:String(Date.now()+360000),DB:{
  prepare(s){const stmt=db.prepare(s);let p=[];return {
  bind(...params){p=params;return this},first(){return stmt.get(...p)},
  run(){return {meta:stmt.run(...p)}}}},
@@ -15,13 +18,31 @@ const env={ADMIN_DIGEST:hash(hostKey),DB:{
 }}
 const call=async(path,body,token='',expected=200)=>{
  const headers={'X-Event':'signature','X-Pass':token}
- if(token==='local')headers['X-Host-Key']=hostKey
+ if(path==='setup')headers['X-Host-Key']=hostKey
+ if(token==='local')headers.Cookie=session
+ if(token!=='local'&&['login','state','vote'].includes(path))headers.Origin='https://dohyun0853.github.io'
  let res=await server.fetch(new Request('https://test.invalid/'+path,{method:'POST',headers,body:JSON.stringify(body)}),env)
  assert.equal(res.status,expected,path)
+ if(headers.Origin)assert.equal(res.headers.get('Access-Control-Allow-Origin'),headers.Origin)
+ if(path==='host'&&res.ok)session=res.headers.get('Set-Cookie').split(';')[0]
  return res.json()
 }
 const names=Array.from({length:29},(_,i)=>'member'+i),cats=Array.from({length:11},(_,i)=>({title:'title'+i,list:names.slice(0,i===10?1:4)}))
 await call('setup',{names,cats,proofs:names.map(n=>hash(hash(n)))},'local')
+await call('state',{},'local',401)
+await call('host',{key:hostKey},'local',400)
+await call('host',{setup:'wrong',password},'local',403)
+await call('host',{setup,password},'local')
+await call('host',{setup,password},'local',403)
+await call('state',{},'local')
+await call('logout',{},'local')
+await call('state',{},'local',401)
+await call('host',{password:password+'bad'},'local',401)
+await call('host',{password},'local')
+const preflight=await server.fetch(new Request('https://test.invalid/vote',{method:'OPTIONS',headers:{Origin:'https://dohyun0853.github.io'}}),env)
+assert.equal(preflight.status,204)
+assert.equal(preflight.headers.get('Access-Control-Allow-Origin'),'https://dohyun0853.github.io')
+console.log('PASS: password setup, reuse prevention, logout, password login, Pages origin')
 const tokens=await Promise.all(names.map(async n=>(await call('login',{proof:hash(n)})).token))
 await call('login',{proof:hash('invalid')},'',401)
 const state=()=>call('state',{full:true},tokens[0])

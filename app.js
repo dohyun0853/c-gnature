@@ -43,6 +43,24 @@ function roll(){
  requestAnimationFrame(frame)
 }
 const admin=role==='admin',guest=role==='guest',projector=role==='screen',theme=0;
+const onPages=location.origin==='https://dohyun0853.github.io';
+const backend=onPages?'https://signature-awards-2026.richdate2.chatgpt.site':'';
+const downloads=new Map();
+function loadMedia(el){
+ const path=el.dataset.media;
+ if(!path||!path.startsWith('/media/')||!token)return;
+ if(!downloads.has(path))downloads.set(path,fetch(backend+path,{headers:{'X-Pass':token},credentials:'omit'}).then(async r=>{
+  if(!r.ok)throw Error();
+  return URL.createObjectURL(await r.blob())
+ }));
+ downloads.get(path).then(url=>{if(el.isConnected)el.src=url}).catch(()=>{
+  downloads.delete(path);
+  if(el.isConnected&&!el.dataset.retry){el.dataset.retry='1';setTimeout(()=>loadMedia(el),1000)}
+ })
+}
+const visibleMedia=new IntersectionObserver(entries=>{
+ for(const {target,isIntersecting} of entries)if(isIntersecting){visibleMedia.unobserve(target);loadMedia(target)}
+});
 let names=[],awards=[],photos={},films={},state=null,stage='home',idx=0,endingTimer,selected=-1,updating=false,playTimer,timeout,uploading=false;
 let ticket=location.hash.slice(1).toUpperCase(),token=guest?sessionStorage.getItem('session')||'':'local';
 if(!guest)ticket='';
@@ -56,17 +74,19 @@ function layout(next,html=''){
  clearTimeout(endingTimer);stage=next;home.hidden=next!=='home';show.hidden=!home.hidden;
  document.body.classList.toggle('inside',home.hidden);
  $('header').classList.toggle('solid',home.hidden);
- show.innerHTML=html;show.className=next;window.scrollTo(0,0);
+ visibleMedia.disconnect();
+ show.innerHTML=onPages?html.replaceAll(' src="/media/',' data-media="/media/'):html;show.className=next;window.scrollTo(0,0);
  if(next==='rolling'){
   $('.crawl [data-act=home]').textContent='시상 결과';
-  if(photos['모두'])$('.crawl h3').insertAdjacentHTML('beforebegin','<img class="group" src="'+photos['모두']+'" alt="시그니처 단체 사진">')
+  if(photos['모두'])$('.crawl h3').insertAdjacentHTML('beforebegin','<img class="group" '+(onPages?'data-media':'src')+'="'+photos['모두']+'" alt="시그니처 단체 사진">')
  }
+ if(onPages)$$('#show [data-media]').forEach(el=>el.tagName==='VIDEO'?visibleMedia.observe(el):loadMedia(el));
  if(!home.hidden){resizeArt();paint(clock);updateScroll()}
 }
 function headerBar(){
  $('header').innerHTML='<span class="word">C<span>:</span>gnature</span><nav>'+
- (admin?'<a target="_blank" rel="noopener" href="/tickets">입장권 29장</a>'+btn('media','사진·영상')+'<a target="_blank" rel="noopener" href="/screen">상영 화면 ↗</a>':'')+
- (state?btn('menu','시상 순서'):'')+(admin?btn('stop','로그아웃'):'')+(guest&&state?btn('exit','퇴장'):'')+
+ (admin&&state?'<a target="_blank" rel="noopener" href="/tickets">입장권 29장</a>'+btn('media','사진·영상')+'<a target="_blank" rel="noopener" href="/screen">상영 화면 ↗</a>':'')+
+ (state?btn('menu','시상 순서'):'')+(admin&&state?btn('stop','로그아웃'):'')+(guest&&state?btn('exit','퇴장'):'')+
  (projector?btn('full','전체 화면'):'')+btn('motion',motion?'Ⅱ':'▷','pause')+'</nav>';
  $('.pause').setAttribute('aria-label',motion?'모션 정지':'모션 재생')
 }
@@ -89,7 +109,7 @@ function init(){
  if(!guest)operatorLogin();else if(token)sync(true);else if(ticket)entry()
 }
 async function api(path,data={}){
- let resp=await fetch('/'+path,{method:'POST',headers:{'X-Event':'signature','X-Pass':token,'Content-Type':data instanceof Blob?'application/octet-stream':'application/json'},body:data instanceof Blob?data:JSON.stringify(data),signal:AbortSignal.timeout(data instanceof Blob?120000:8500)});
+ let resp=await fetch(backend+'/'+path,{method:'POST',credentials:onPages?'omit':'same-origin',headers:{'X-Event':'signature','X-Pass':token,'Content-Type':data instanceof Blob?'application/octet-stream':'application/json'},body:data instanceof Blob?data:JSON.stringify(data),signal:AbortSignal.timeout(data instanceof Blob?120000:12000)});
  let json=await resp.json();
  if(!resp.ok){let e=new Error(json.error);e.status=resp.status;throw e}
  return json
@@ -254,7 +274,7 @@ document.addEventListener('click',e=>{
  case 'media':mediaPanel();break;
  case 'save':save();break;
  case 'menu':resultsLog();break;
- case 'stop':api('logout').then(()=>location.replace('/'));break;
+ case 'stop':api('logout').then(()=>location.replace('/admin')).catch(()=>statusMsg('로그아웃에 실패했습니다. 연결을 확인해 주세요.'));break;
  case 'scroll':$('#program').scrollIntoView({behavior:cut.matches||!motion?'instant':'smooth'});break;
  case 'motion':motion=!motion;document.body.classList.toggle('paused',!motion);headerBar();if(stage==='ending'){clearTimeout(endingTimer);if(motion)endingTimer=setTimeout(roll,5400)}break;
  case 'roll':roll();break;
@@ -281,13 +301,37 @@ async function sha256(text){
  return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')
 }
 async function operatorLogin(){
- let key=location.hash.slice(1);history.replaceState(null,'',location.pathname);
- if(key){
-  try{await api('host',{key})}catch{hostForm();return}
- }
+ const setup=new URLSearchParams(location.hash.slice(1)).get('enroll');
+ history.replaceState(null,'',location.pathname);
+ if(admin&&setup&&/^[a-f0-9]{48}$/.test(setup)){hostForm(setup);return}
  sync(true)
 }
-function hostForm(){
- clearTimeout(timeout);token='';
- modal('<h2>진행자 전용</h2><p>진행자에게 발급된 관리자 파일을 먼저 열어 주세요.</p><a href="/">참가자 입장으로 이동</a>')
+function hostForm(setup=''){
+ clearTimeout(timeout);token='';state=null;pollId++;controls.hidden=true;controls.innerHTML='';
+ names=[];photos={};awards=[];films={};statusMsg('');headerBar();lobby();
+ if(player){musicOn=false;updateVolume()}
+ const title=setup?'관리자 비밀번호 설정':projector?'상영 화면 로그인':'관리자 로그인';
+ const label=setup?'새 비밀번호':'비밀번호';
+ panel.innerHTML='<small>2026　/　C:GNATURE AWARDS</small><h2>'+title+'</h2><form id="hostGate">'+
+ '<input type="text" name="username" autocomplete="username" value="admin" hidden>'+
+ '<label>'+label+'<input id="hostPw" type="password" autocomplete="'+(setup?'new-password':'current-password')+'" minlength="12" maxlength="128" required autofocus></label>'+
+ (setup?'<label>새 비밀번호 확인<input type="password" id="hostVerify" autocomplete="new-password" maxlength="128" required></label>':'')+
+ '<p id="hint" role="status">'+(setup?'12자 이상 입력하세요. 최초 설정 링크는 한 번만 사용할 수 있습니다.':'행사 진행자만 접속할 수 있습니다.')+'</p>'+
+ '<button class="primary" type="submit">'+(setup?'비밀번호 설정 후 입장':'로그인')+'</button></form><a href="/" class="skip">참가자 화면으로 이동</a>';
+ if(!panel.open)panel.showModal();
+ panel.oncancel=e=>e.preventDefault();
+ $('#hostGate').onsubmit=async e=>{
+  e.preventDefault();
+  const password=$('#hostPw').value,button=$('#hostGate button'),hint=$('#hint');
+  if(password.trim().length<12){hint.textContent='비밀번호를 12자 이상으로 입력하세요.';return}
+  if(setup&&password!==$('#hostVerify').value){hint.textContent='비밀번호가 일치하지 않습니다.';return}
+  button.disabled=true;hint.textContent='확인 중입니다…';
+  try{
+   await api('host',{password,setup});
+   panel.oncancel=null;panel.close();panel.innerHTML='';token='local';sync(true)
+  }catch(err){
+   button.disabled=false;hint.textContent=err.status?err.message:'연결을 확인한 뒤 다시 시도해 주세요.';
+   $('#hostPw').value='';if(setup)$('#hostVerify').value='';$('#hostPw').focus()
+  }
+ }
 }

@@ -19,9 +19,13 @@ header .word{display:flex;align-items:center}
 #show .winners>div:has(.pair){width:min(440px,80vw)}
 #show .winners .pair{aspect-ratio:3/2}
 #show .avatar img{object-position:center 30%}
-#show .avatar img[src*="/p29.jpg"]{object-fit:contain;object-position:center}
-#show .winners>div:has(img[src*="/p29.jpg"]){width:min(660px,82vw)}
-#show .winners .avatar:has(img[src*="/p29.jpg"]){aspect-ratio:1.55}
+#show .avatar img:is([src*="/p29.jpg"],[data-media*="/p29.jpg"]){object-fit:contain;object-position:center}
+#show .winners>div:has(img:is([src*="/p29.jpg"],[data-media*="/p29.jpg"])){width:min(660px,82vw)}
+#show .winners .avatar:has(img:is([src*="/p29.jpg"],[data-media*="/p29.jpg"])){aspect-ratio:1.55}
+#hostGate label{display:block;text-align:left;margin-top:20px}
+#hostGate .primary{width:100%}
+#hostGate + a{display:inline-block;margin-top:20px;font-size:14px;color:var(--accent)}
+#hostGate #hint{font-size:15px;line-height:1.6}
 .crawl .group{display:block;width:min(78vw,700px);margin:56px auto 0;border-radius:8px}
 #show .cinema .avatar{width:min(220px,70%);margin:auto}
 #show .strip,.choices{max-width:1060px}

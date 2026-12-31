@@ -11,13 +11,31 @@ const random=()=>crypto.randomUUID()+crypto.randomUUID()
 const types={'jpg':'image/jpeg','mp4':'video/mp4','mp3':'audio/mpeg','html':'text/html; charset=utf-8'}
 const fileAllowed=/^(?:p(?:[0-9]|[12][0-9])\.jpg|v[0-3]\.mp4|gala\.mp3|drum\.mp3|tickets\.html)$/
 const isKey=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x)
+const pages='https://dohyun0853.github.io'
+const site=pages+'/c-gnature/'
+const encoder=new TextEncoder()
+async function verifier(password,salt,pepper){
+ const key=await crypto.subtle.importKey('raw',encoder.encode(password),'PBKDF2',false,['deriveBits'])
+ const bytes=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:encoder.encode(salt),iterations:100000},key,256)
+ const secret=await crypto.subtle.importKey('raw',encoder.encode(pepper),{name:'HMAC',hash:'SHA-256'},false,['sign'])
+ return Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',secret,bytes)),n=>n.toString(16).padStart(2,'0')).join('')
+}
+function equal(a,b){
+ if(!isKey(a)||!isKey(b))return false
+ let diff=0
+ for(let i=0;i<64;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i)
+ return diff===0
+}
 async function handle(req,env){
  const url=new URL(req.url),path=url.pathname,db=env.DB
  const sql=(s,...p)=>p.length?db.prepare(s).bind(...p):db.prepare(s)
  const now=Date.now()
  const getCookie=name=>(req.headers.get('Cookie')||'').split(/;\s*/).find(v=>v.startsWith(name+'='))?.slice(name.length+1)
  const authorized=async key=>isKey(key)&&isKey(env.ADMIN_DIGEST)&&(await digest(key))===env.ADMIN_DIGEST
- const host=async()=>authorized(getCookie('__Host-awards')||req.headers.get('X-Host-Key'))
+ const fromPages=req.headers.get('Origin')===pages
+ const session=getCookie('__Host-stage')
+ const host=async()=>!fromPages&&session&&!!await sql('SELECT 1 FROM operator_sessions WHERE digest=? AND expires>?',await digest(session),now).first()
+ const provision=()=>authorized(req.headers.get('X-Host-Key'))
  const member=async token=>{
    need(token&&token.length<130,401,'개인 입장권이 필요합니다.')
    let row=await sql('SELECT member FROM sessions WHERE digest=? AND expires>?',await digest(token),now).first()
@@ -31,7 +49,7 @@ async function handle(req,env){
   need(fileAllowed.test(name),404)
   if(!await host()){
     need(/^p\d+\.jpg$|^v\d\.mp4$/.test(name),403)
-    await member(getCookie('__Host-photo'))
+    await member(fromPages?req.headers.get('X-Pass'):getCookie('__Host-photo'))
   }
   const range=req.headers.get('Range')
   const obj=await env.BUCKET.get(name,range?{range:req.headers}:undefined)
@@ -45,10 +63,10 @@ async function handle(req,env){
   return response(obj.body,types[name.split('.').pop()],extra['Content-Range']?206:200,extra)
  }
  need(req.method==='POST'&&req.headers.get('X-Event')==='signature',403)
- if(req.headers.has('Origin'))need(req.headers.get('Origin')===url.origin,403)
+ if(req.headers.has('Origin'))need(req.headers.get('Origin')===url.origin||fromPages,403)
  const length=Number(req.headers.get('content-length')||0)
  if(path.startsWith('/upload/')){
-  need(await host(),403)
+  need(await host()||await provision(),403)
   const name=path.slice(8)
   need(fileAllowed.test(name)&&length>0&&length<=80*1024**2,413,'지원하지 않는 형식이거나 너무 큰 파일입니다.')
   if(name.endsWith('.html'))need(await authorized(req.headers.get('X-Host-Key')),403)
@@ -60,10 +78,31 @@ async function handle(req,env){
  const d=await req.json()
  need(d&&typeof d==='object')
  if(path==='/host'){
-  need(await authorized(d.key),403)
-  return json({ok:true},200,cookie('__Host-awards',d.key))
+  need(isKey(env.ADMIN_DIGEST),503)
+  const source='host-'+await digest(req.headers.get('CF-Connecting-IP')||'site')
+  const attempts=await sql('INSERT INTO attempts VALUES(?,1,?) ON CONFLICT(source) DO UPDATE SET count=CASE WHEN until_ms<=? THEN 1 ELSE count+1 END, until_ms=CASE WHEN until_ms<=? THEN excluded.until_ms ELSE until_ms END RETURNING count',source,now+300000,now,now).first()
+  need(attempts.count<=8,429,'여러 번 시도했습니다. 5분 후 다시 시도하세요.')
+  const pw=d.password
+  need(typeof pw==='string'&&pw.length<=128&&pw.trim().length>=12,400,'공백을 제외하고 12자 이상 입력하세요.')
+  const existing=await sql('SELECT salt, verifier FROM operator_password WHERE id=1').first()
+  if(d.setup){
+   need(!existing&&typeof d.setup==='string'&&equal(await digest(d.setup),env.ENROLL_DIGEST)&&now<Number(env.ENROLL_UNTIL),403,'이미 사용했거나 만료된 설정 링크입니다.')
+   const salt=random()
+   const saved=await sql('INSERT OR IGNORE INTO operator_password VALUES(1,?,?)',salt,await verifier(pw,salt,env.ADMIN_DIGEST)).run()
+   need(saved.meta.changes===1,409,'이미 등록된 관리자입니다.')
+  }else{
+   need(existing,401,'최초 등록 링크에서 먼저 비밀번호를 설정하세요.')
+   need(equal(await verifier(pw,existing.salt,env.ADMIN_DIGEST),existing.verifier),401,'비밀번호를 확인하세요.')
+  }
+  const id=random()
+  await db.batch([sql('DELETE FROM attempts WHERE source=?',source),sql('DELETE FROM operator_sessions WHERE expires<=?',now),
+   sql('INSERT INTO operator_sessions VALUES(?,?)',await digest(id),now+43200000)])
+  return json({ok:true},200,cookie('__Host-stage',id))
  }
- if(path==='/logout')return json({ok:true},200,cookie('__Host-awards','',0))
+ if(path==='/logout'){
+  if(session)await sql('DELETE FROM operator_sessions WHERE digest=?',await digest(session)).run()
+  return json({ok:true},200,cookie('__Host-stage','',0))
+ }
  if(path==='/setup'){
   need(await authorized(req.headers.get('X-Host-Key')),403)
   const {names,cats,proofs}=d
@@ -105,7 +144,7 @@ async function handle(req,env){
   if(d.full){
    if(idx<10||!published)cats[10].list=[]
    const files=Object.fromEntries(Object.entries(assets).filter(([k])=>/^(p\d+\.jpg|v\d\.mp4)$/.test(k)))
-   Object.assign(state,{names,cats,files,urls:[url.origin]})
+   Object.assign(state,{names,cats,files,urls:[site]})
   }
   if(d.full||published)state.history=Object.fromEntries(s.totals.slice(0,idx+Number(published)).map((t,i)=>[i,t]))
   return json(state,200,!manager&&d.full?cookie('__Host-photo',token):{})
@@ -136,7 +175,20 @@ async function handle(req,env){
  return ok()
 }
 export default {async fetch(request,env){
- try{return await handle(request,env)}
- catch(e){return e instanceof Response?e:json({error:'서버 연결을 확인해 주세요.'},500)}
+ const origin=request.headers.get('Origin'),path=new URL(request.url).pathname
+ const cross=origin===pages
+ if(cross&& !(['/login','/state','/vote'].includes(path)||/^\/media\/(p\d+\.jpg|v\d\.mp4)$/.test(path)))return json({error:'권한이 없습니다.'},403)
+ let result
+ try{result=cross&&request.method==='OPTIONS'?new Response(null,{status:204}):await handle(request,env)}
+ catch(e){result=e instanceof Response?e:json({error:'서버 연결을 확인해 주세요.'},500)}
+ if(cross){
+  result.headers.delete('Set-Cookie')
+  result.headers.set('Vary','Origin')
+  result.headers.set('Access-Control-Allow-Origin',pages)
+  result.headers.set('Access-Control-Allow-Headers','Content-Type,X-Event,X-Pass')
+  result.headers.set('Access-Control-Allow-Methods','GET, POST, OPTIONS')
+  result.headers.set('Access-Control-Max-Age','600')
+ }
+ return result
 }}
 

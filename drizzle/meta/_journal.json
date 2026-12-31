@@ -8,6 +8,13 @@
       "when": 1798676623885,
       "tag": "0000_awards",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1798701480644,
+      "tag": "0001_operators",
+      "breakpoints": true
     }
   ]
 }

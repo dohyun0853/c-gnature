@@ -7,3 +7,6 @@ cpSync('drizzle','dist/.openai/drizzle',{recursive:true})
 const page=read('template.html').replace('/*CSS*/',read('live.css')).replace('/*APP*/',()=>read('app.js')).replace('/*ART*/',()=>read('art.js'))
 writeFileSync('dist/server/index.js','const html='+JSON.stringify(page)+';\n'+read('worker.js'))
 
+
+mkdirSync('docs',{recursive:true})
+writeFileSync('docs/index.html',page.replace('__ROLE__','guest'))
