@@ -2,6 +2,10 @@
 
 [투표 사이트 열기](https://dohyun0853.github.io/c-gnature/) · [관리자 로그인](https://dohyun0853.github.io/c-gnature/admin/)
 
+[리허설 참가](https://dohyun0853.github.io/c-gnature/practice/) · [리허설 관리](https://dohyun0853.github.io/c-gnature/practice/admin/)
+
+리허설 관리자는 기존 관리자 비밀번호로 로그인합니다. **연습 링크**에서 초대 주소를 복사하세요. 각 기기에서 서로 다른 번호(01~29)를 고르면 실명과 사진이 표시되지 않는 연습 화면이 열립니다. 같은 번호는 부문별 한 표만 가능합니다. 실제 사진을 보려면 리허설 참가 화면에 개인 입장 번호와 생년월일을 입력하세요. 연습 초기화는 리허설 표만 삭제합니다.
+
 행사장이 달라도 각자의 휴대폰으로 참여하는 시상식 웹 앱입니다. 관리자와 참가자가 같은 서버의 진행 상태를 실시간으로 확인합니다.
 
 - 개인 입장권과 생년월일 확인 후 부문별 익명 단일 투표
@@ -22,12 +26,14 @@ node test.mjs
 
 ## 별도 행사에 배포하기
 
-1. Cloudflare Workers 호환 환경에서 ES 모듈 진입점을 `dist/server/index.js`로 지정합니다. D1을 `DB`, 비공개 R2 버킷을 `BUCKET`으로 바인딩합니다. `drizzle/0000_awards.sql, drizzle/0001_operators.sql`의 스키마를 빈 데이터베이스에 한 번 적용합니다.
+1. Cloudflare Workers 호환 환경에서 ES 모듈 진입점을 `dist/server/index.js`로 지정합니다. D1을 `DB`, 비공개 R2 버킷을 `BUCKET`으로 바인딩합니다. `drizzle/0000_awards.sql, drizzle/0001_operators.sql, drizzle/0002_rehearsal.sql`의 스키마를 빈 데이터베이스에 한 번 적용합니다.
 2. 임의의 32바이트를 소문자 64자리 16진수로 만든 관리자 키를 안전하게 보관합니다. 그 문자열의 SHA-256 소문자 16진수 값을 런타임 비밀 변수 `ADMIN_DIGEST`로 설정합니다. 원래 키를 저장소에 올리지 마세요.
 3. 서버를 배포한 다음 새 행사의 자료를 별도 비공개 폴더에서 준비합니다. 초기 설정 및 자료 등록 요청에 `X-Event: signature` 및 `X-Host-Key: <관리자 키>` 헤더를 보내세요. HTTPS를 사용합니다.
 4. `POST /setup`에 JSON으로 `names`(29개 이름), `cats`(각각 title과 list가 있는 11개 부문), `proofs`(29개 입장 검증값)를 한 번만 보냅니다. 마지막 부문은 지정 수상자입니다. 각 검증값은 예측할 수 없는 개인 입장 번호(대문자 16진수 18자리)와 6자리 생년월일에서 `sha256(sha256(code + ":" + YYMMDD))`로 만듭니다. 두 단계 모두 UTF-8 문자열 입력, 소문자 16진수 출력입니다. 생년월일 원문을 서버에 보내지 않습니다.
 5. `POST /upload/파일명`으로 바이너리 파일을 올립니다. 사진은 명단 순서대로 p0.jpg부터 p28.jpg까지, 단체 사진은 p29.jpg, 영상은 v0.mp4부터 v3.mp4까지, 음악은 gala.mp3와 drum.mp3입니다. 신뢰할 수 있는 관리자가 직접 생성한 전용 tickets.html에 각 개인의 `https://호스트/#개인번호` 주소를 QR로 담습니다. HTML에는 외부 스크립트를 넣지 마세요.
 6. 관리자 최초 등록용으로 별도의 24바이트 난수를 소문자 48자리 16진수로 만들고 SHA-256 검증값을 ENROLL_DIGEST에, 만료 시각을 Unix 밀리초로 ENROLL_UNTIL에 설정하세요. 최초 한 번 서버의 `/admin#enroll=일회용등록값`에서 12자 이상의 비밀번호를 지정하고 이후에는 `/admin`에 로그인합니다. 비밀번호 검증에 사용하는 ADMIN_DIGEST는 최초 배포 후 그대로 유지하세요. 같은 브라우저의 `/screen`은 상영용, `/tickets`는 개별 입장권 배부용입니다. 참가자는 루트 주소에서 입장할 수 있습니다.
+
+테스트용 초대 키 PRACTICE_INVITE는 16바이트 난수를 소문자 32자리 16진수로 변환해 런타임 비밀 변수에 등록합니다. 초대 주소를 공개 저장소에 올리지 마세요.
 
 GitHub Pages는 main 브랜치의 docs 폴더를 사용합니다. 다른 사이트를 운영할 때는 app.js와 worker.js의 호스트 및 경로, docs/admin/index.html의 로그인 주소를 변경한 뒤 node build.mjs를 실행하세요. 빌드한 docs/index.html을 함께 커밋하세요.
 

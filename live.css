@@ -82,3 +82,15 @@ header .word{display:flex;align-items:center}
 }
 @media(max-width:550px){.admin .mixer{width:100%;justify-content:space-evenly}.admin .operator{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.operator b{font-size:14px}.admin .opactions{justify-content:center}.admin .center .choices{margin-block:12px}}
 
+
+.rehearsalTag{color:#ffdc95;background:#20271f;border:1px solid #dfbd7466;padding:5px 12px;border-radius:20px;font-size:14px;letter-spacing:.06em;white-space:nowrap}
+#practiceEntry label{display:block;text-align:left;margin-top:16px}
+#practiceEntry .primary,#panel #inviteLink+.primary{width:100%}
+#panel #inviteLink,#practiceEntry select{margin:8px 0 12px}
+#testOnPC{display:block;color:var(--accent);text-align:center;margin:12px auto 0}
+@media(max-width:600px){
+.practice header{gap:6px;padding-inline:4vw}.practice header .word{font-size:16px}
+.practice header nav{gap:6px}.practice .rehearsalTag{font-size:12px;padding:4px 7px}
+.practice.admin .operator span{display:none}
+}
+@media(max-width:380px){.practice.guest.inside header .word{display:none}}

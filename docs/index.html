@@ -725,6 +725,18 @@ header .word{display:flex;align-items:center}
 }
 @media(max-width:550px){.admin .mixer{width:100%;justify-content:space-evenly}.admin .operator{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.operator b{font-size:14px}.admin .opactions{justify-content:center}.admin .center .choices{margin-block:12px}}
 
+
+.rehearsalTag{color:#ffdc95;background:#20271f;border:1px solid #dfbd7466;padding:5px 12px;border-radius:20px;font-size:14px;letter-spacing:.06em;white-space:nowrap}
+#practiceEntry label{display:block;text-align:left;margin-top:16px}
+#practiceEntry .primary,#panel #inviteLink+.primary{width:100%}
+#panel #inviteLink,#practiceEntry select{margin:8px 0 12px}
+#testOnPC{display:block;color:var(--accent);text-align:center;margin:12px auto 0}
+@media(max-width:600px){
+.practice header{gap:6px;padding-inline:4vw}.practice header .word{font-size:16px}
+.practice header nav{gap:6px}.practice .rehearsalTag{font-size:12px;padding:4px 7px}
+.practice.admin .operator span{display:none}
+}
+@media(max-width:380px){.practice.guest.inside header .word{display:none}}
 </style></head>
 <body class="gold">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -787,13 +799,19 @@ function roll(){
  requestAnimationFrame(frame)
 }
 const admin=role==='admin',guest=role==='guest',projector=role==='screen',theme=0;
+const practice=location.pathname.split('/').includes('practice');
+const root=practice?'/practice':'';
+const storageKey=practice?'rehearsal-session':'session';
+const joinMatch=practice&&guest&&location.hash.match(/^#join=([a-f0-9]{32})$/);
+if(joinMatch)sessionStorage.setItem('rehearsal-invite',joinMatch[1]);
+const joinKey=practice&&guest?sessionStorage.getItem('rehearsal-invite'):'';
 const onPages=location.origin==='https://dohyun0853.github.io';
 const backend=onPages?'https://signature-awards-2026.richdate2.chatgpt.site':'';
 const downloads=new Map();
 function loadMedia(el){
  const path=el.dataset.media;
  if(!path||!path.startsWith('/media/')||!token)return;
- if(!downloads.has(path))downloads.set(path,fetch(backend+path,{headers:{'X-Pass':token},credentials:'omit'}).then(async r=>{
+ if(!downloads.has(path))downloads.set(path,fetch(backend+root+path,{headers:{'X-Pass':token},credentials:'omit'}).then(async r=>{
   if(!r.ok)throw Error();
   return URL.createObjectURL(await r.blob())
  }));
@@ -806,36 +824,37 @@ const visibleMedia=new IntersectionObserver(entries=>{
  for(const {target,isIntersecting} of entries)if(isIntersecting){visibleMedia.unobserve(target);loadMedia(target)}
 });
 let names=[],awards=[],photos={},films={},state=null,stage='home',idx=0,endingTimer,selected=-1,updating=false,playTimer,timeout,uploading=false;
-let ticket=location.hash.slice(1).toUpperCase(),token=guest?sessionStorage.getItem('session')||'':'local';
-if(!guest)ticket='';
-if(ticket){history.replaceState(null,'',location.pathname);token='';sessionStorage.removeItem('session')}
+let ticket=location.hash.slice(1).toUpperCase(),token=guest?sessionStorage.getItem(storageKey)||'':'local';
+if(!guest||joinMatch)ticket='';
+if(joinMatch)history.replaceState(null,'',location.pathname);
+if(ticket){history.replaceState(null,'',location.pathname);token='';sessionStorage.removeItem(storageKey)}
 const controls=$('#controls'),network=$('#network');
 const actions={lobby:['intro','첫 부문 소개'],intro:['open','투표 시작'],voting:['close','마감 및 시상'],results:['next','다음 부문 소개'],ending:['again','엔딩 다시 보기']};
 const steps={lobby:'입장 대기',intro:'후보 소개',voting:'투표 중',drum:'수상 발표',results:'시상 완료',ending:'엔딩'};
-const badge=()=>state?.practice?'리허설':'본행사';
+const badge=()=>practice?'리허설':'본행사';
 function statusMsg(message){network.hidden=!message;network.textContent=message}
 function layout(next,html=''){
  clearTimeout(endingTimer);stage=next;home.hidden=next!=='home';show.hidden=!home.hidden;
  document.body.classList.toggle('inside',home.hidden);
  $('header').classList.toggle('solid',home.hidden);
  visibleMedia.disconnect();
- show.innerHTML=onPages?html.replaceAll(' src="/media/',' data-media="/media/'):html;show.className=next;window.scrollTo(0,0);
+ show.innerHTML=onPages?html.replaceAll(' src="/media/',' data-media="/media/'):practice?html.replaceAll(' src="/media/',' src="/practice/media/'):html;show.className=next;window.scrollTo(0,0);
  if(next==='rolling'){
   $('.crawl [data-act=home]').textContent='시상 결과';
-  if(photos['모두'])$('.crawl h3').insertAdjacentHTML('beforebegin','<img class="group" '+(onPages?'data-media':'src')+'="'+photos['모두']+'" alt="시그니처 단체 사진">')
+  if(photos['모두'])$('.crawl h3').insertAdjacentHTML('beforebegin','<img class="group" '+(onPages?'data-media':'src')+'="'+(onPages?'':root)+photos['모두']+'" alt="시그니처 단체 사진">')
  }
  if(onPages)$$('#show [data-media]').forEach(el=>el.tagName==='VIDEO'?visibleMedia.observe(el):loadMedia(el));
  if(!home.hidden){resizeArt();paint(clock);updateScroll()}
 }
 function headerBar(){
- $('header').innerHTML='<span class="word">C<span>:</span>gnature</span><nav>'+
- (admin&&state?'<a target="_blank" rel="noopener" href="/tickets">입장권 29장</a>'+btn('media','사진·영상')+'<a target="_blank" rel="noopener" href="/screen">상영 화면 ↗</a>':'')+
+ $('header').innerHTML='<span class="word">C<span>:</span>gnature</span>'+(practice?'<small class="rehearsalTag">리허설</small>':'')+'<nav>'+
+ (admin&&state?(practice?btn('invite','연습 링크'):'<a href="/practice/admin">리허설</a><a target="_blank" rel="noopener" href="/tickets">입장권 29장</a>'+btn('media','사진·영상'))+'<a target="_blank" rel="noopener" href="'+root+'/screen">상영 화면 ↗</a>':'')+
  (state?btn('menu','시상 순서'):'')+(admin&&state?btn('stop','로그아웃'):'')+(guest&&state?btn('exit','퇴장'):'')+
  (projector?btn('full','전체 화면'):'')+btn('motion',motion?'Ⅱ':'▷','pause')+'</nav>';
  $('.pause').setAttribute('aria-label',motion?'모션 정지':'모션 재생')
 }
 function lobby(){
- const invite=guest&&!state?btn('enter','시상식 입장 '+arrow,'primary'):guest?'<p class="standby">입장 완료　·　잠시 후 시작합니다</p>':admin?'<small>진행 PC　 /　 '+badge()+'</small>':'';
+ const invite=guest&&!state?btn('enter',(practice?'리허설 입장 ':'시상식 입장 ')+arrow,'primary'):guest?'<p class="standby">입장 완료　·　잠시 후 시작합니다</p>':admin?'<small>진행 PC　 /　 '+badge()+'</small>':'';
  $('#titleblock').innerHTML='<div class="gala"><div class="date">2026</div><h1>C:gnature<span>AWARDS</span></h1><p>'+subtitle+'</p>'+invite+'</div>';
  $('#program').innerHTML=state?'<div><small>2026　 /　 시그니처 어워드</small><h2>Program</h2><p>11개 부문　·　트로피 12개</p></div><div>'+order()+'</div>':'';
  $('#program').hidden=!state||projector;
@@ -847,19 +866,21 @@ function order(){
  return awards.map((a,i)=>'<div class="line"><small>'+num(i+1)+'</small><b>'+a.title+'</b><span>'+(state.history[i]||i===10&&a.list.length?'시상 완료':i===idx?steps[state.phase]:'대기')+'</span></div>').join('')
 }
 function init(){
- document.body.classList.add(role);
- document.title='시그니처 어워드 · '+(admin?'관리자':guest?'참가자':'상영 화면');
+ document.body.classList.add(role);if(practice)document.body.classList.add('practice');
+ document.title=(practice?'리허설 · ':'')+'시그니처 어워드 · '+(admin?'관리자':guest?'참가자':'상영 화면');
  headerBar();setupArt();lobby();
- if(!guest)operatorLogin();else if(token)sync(true);else if(ticket)entry()
+ if(!guest)operatorLogin();else if(token)sync(true);else if(ticket)entry(true);else if(joinKey)entry()
 }
 async function api(path,data={}){
- let resp=await fetch(backend+'/'+path,{method:'POST',credentials:onPages?'omit':'same-origin',headers:{'X-Event':'signature','X-Pass':token,'Content-Type':data instanceof Blob?'application/octet-stream':'application/json'},body:data instanceof Blob?data:JSON.stringify(data),signal:AbortSignal.timeout(data instanceof Blob?120000:12000)});
+ let apiScope=['host','logout'].includes(path)?'':root;
+ let resp=await fetch(backend+apiScope+'/'+path,{method:'POST',credentials:onPages?'omit':'same-origin',headers:{'X-Event':'signature','X-Pass':token,'Content-Type':data instanceof Blob?'application/octet-stream':'application/json'},body:data instanceof Blob?data:JSON.stringify(data),signal:AbortSignal.timeout(data instanceof Blob?120000:12000)});
  let json=await resp.json();
  if(!resp.ok){let e=new Error(json.error);e.status=resp.status;throw e}
  return json
 }
-function entry(){
- modal('<small>2026　 /　 개인 입장권</small><h2>시그니처 어워드</h2><form id="gate"><label>입장 번호<input id="code" autocomplete="off" required placeholder="QR 또는 카드에 적힌 번호" maxlength="30"></label><label>생년월일 6자리<input type="password" id="birth" inputmode="numeric" maxlength="6" autocomplete="off" pattern="[0-9]{6}" placeholder="YYMMDD" required></label><p role="status" id="hint">익명 투표 · 부문마다 한 표만 행사할 수 있어요.</p><button class="primary" type="submit">입장하기 '+arrow+'</button></form>');
+function entry(real=false){
+ if(joinKey&&!real){seatPicker();return}
+ modal('<small>'+(practice?'리허설':'2026')+'　 /　 개인 입장권</small><h2>시그니처 어워드</h2><form id="gate"><label>입장 번호<input id="code" autocomplete="off" required placeholder="QR 또는 카드에 적힌 번호" maxlength="30"></label><label>생년월일 6자리<input type="password" id="birth" inputmode="numeric" maxlength="6" autocomplete="off" pattern="[0-9]{6}" placeholder="YYMMDD" required></label><p role="status" id="hint">익명 투표 · 부문마다 한 표만 행사할 수 있어요.</p><button class="primary" type="submit">입장하기 '+arrow+'</button></form>');
  $('#code').value=ticket;if(ticket)$('#birth').focus();
  $('#gate').onsubmit=async e=>{
   e.preventDefault();const b=$('#gate button');b.disabled=true;
@@ -867,7 +888,7 @@ function entry(){
   let proof=await sha256(code+':'+$('#birth').value);$('#birth').value='';
   try{
    let auth=await api('login',{proof});ticket=code;token=auth.token;
-   sessionStorage.setItem('session',token);panel.close();sync(true)
+   sessionStorage.setItem(storageKey,token);panel.close();sync(true)
   }catch(err){b.disabled=false;if($('#hint'))$('#hint').textContent=err.status?err.message:'연결이 끊겼어요. 인터넷 연결을 확인하세요.'}
  }
 }
@@ -882,7 +903,7 @@ async function sync(full=false){
   statusMsg('');applyState(x);
  }catch(err){
   if(err.status===401&&!guest){hostForm();return}
-  if(err.status===401&&guest){token='';sessionStorage.removeItem('session');state=null;headerBar();lobby();entry();return}
+  if(err.status===401&&guest){token='';sessionStorage.removeItem(storageKey);state=null;headerBar();lobby();entry();return}
   statusMsg('연결을 확인하고 있어요. 자동으로 다시 연결합니다.');console.error(err.message)
  }
  if(token&&req===pollId)timeout=setTimeout(()=>sync(),state?.phase==='drum'?Math.max(55,Math.min(310,state.remaining+10)):admin?780:state?.phase==='voting'?1100:1500)
@@ -891,6 +912,7 @@ function applyState(x){
  if(state&&x.rev<state.rev)return;
  if(state&&x.rev===state.rev&&x.total<state.total)return;
  const changed=!state||state.rev!==x.rev,refresh=changed||x.done!==state.done||state.media!==x.media;
+ if(!!x.practice!==practice)throw Error('진행 모드가 일치하지 않습니다.');
  if(x.cats){
   names=x.names;awards=x.cats;photos={};films={};
   names.forEach((n,i)=>{const key='p'+i+'.jpg';if(x.files[key])photos[n]='/media/'+key+'?v='+x.files[key]});
@@ -1010,7 +1032,10 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('[data-act]');if(!b)return;let {act,n}=b.dataset;
  switch(act){
  case 'enter':entry();break;
- case 'exit':sessionStorage.removeItem('session');location.reload();break;
+ case 'real':entry(true);break;
+ case 'invite':shareRehearsal();break;
+ case 'copyInvite':navigator.clipboard.writeText(state.invite).then(()=>b.textContent='복사 완료').catch(()=>$('#inviteLink').select());break;
+ case 'exit':sessionStorage.removeItem(storageKey);location.reload();break;
  case 'close':panel.close();break;
  case 'full':document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();break;
  case 'audio':autoMusic=false;music(!musicOn);break;
@@ -1018,7 +1043,7 @@ document.addEventListener('click',e=>{
  case 'media':mediaPanel();break;
  case 'save':save();break;
  case 'menu':resultsLog();break;
- case 'stop':api('logout').then(()=>location.replace('/admin')).catch(()=>statusMsg('로그아웃에 실패했습니다. 연결을 확인해 주세요.'));break;
+ case 'stop':api('logout').then(()=>location.replace(root+'/admin')).catch(()=>statusMsg('로그아웃에 실패했습니다. 연결을 확인해 주세요.'));break;
  case 'scroll':$('#program').scrollIntoView({behavior:cut.matches||!motion?'instant':'smooth'});break;
  case 'motion':motion=!motion;document.body.classList.toggle('paused',!motion);headerBar();if(stage==='ending'){clearTimeout(endingTimer);if(motion)endingTimer=setTimeout(roll,5400)}break;
  case 'roll':roll();break;
@@ -1047,21 +1072,21 @@ async function sha256(text){
 async function operatorLogin(){
  const setup=new URLSearchParams(location.hash.slice(1)).get('enroll');
  history.replaceState(null,'',location.pathname);
- if(admin&&setup&&/^[a-f0-9]{48}$/.test(setup)){hostForm(setup);return}
+ if(admin&&!practice&&setup&&/^[a-f0-9]{48}$/.test(setup)){hostForm(setup);return}
  sync(true)
 }
 function hostForm(setup=''){
  clearTimeout(timeout);token='';state=null;pollId++;controls.hidden=true;controls.innerHTML='';
  names=[];photos={};awards=[];films={};statusMsg('');headerBar();lobby();
  if(player){musicOn=false;updateVolume()}
- const title=setup?'관리자 비밀번호 설정':projector?'상영 화면 로그인':'관리자 로그인';
+ const title=setup?'관리자 비밀번호 설정':projector?'상영 화면 로그인':practice?'리허설 관리자 로그인':'관리자 로그인';
  const label=setup?'새 비밀번호':'비밀번호';
  panel.innerHTML='<small>2026　/　C:GNATURE AWARDS</small><h2>'+title+'</h2><form id="hostGate">'+
  '<input type="text" name="username" autocomplete="username" value="admin" hidden>'+
  '<label>'+label+'<input id="hostPw" type="password" autocomplete="'+(setup?'new-password':'current-password')+'" minlength="12" maxlength="128" required autofocus></label>'+
  (setup?'<label>새 비밀번호 확인<input type="password" id="hostVerify" autocomplete="new-password" maxlength="128" required></label>':'')+
  '<p id="hint" role="status">'+(setup?'12자 이상 입력하세요. 최초 설정 링크는 한 번만 사용할 수 있습니다.':'행사 진행자만 접속할 수 있습니다.')+'</p>'+
- '<button class="primary" type="submit">'+(setup?'비밀번호 설정 후 입장':'로그인')+'</button></form><a href="/" class="skip">참가자 화면으로 이동</a>';
+ '<button class="primary" type="submit">'+(setup?'비밀번호 설정 후 입장':'로그인')+'</button></form><a href="'+root+'/" class="skip">참가자 화면으로 이동</a>';
  if(!panel.open)panel.showModal();
  panel.oncancel=e=>e.preventDefault();
  $('#hostGate').onsubmit=async e=>{
@@ -1078,6 +1103,23 @@ function hostForm(setup=''){
    $('#hostPw').value='';if(setup)$('#hostVerify').value='';$('#hostPw').focus()
   }
  }
+}
+
+function seatPicker(){
+ const seat=Number(sessionStorage.getItem('test-seat'))||1;
+ modal('<small>REHEARSAL　 /　 투표 연습</small><h2>리허설 입장</h2><p>휴대폰마다 다른 번호를 골라 주세요. 이 화면에서는 실제 이름과 사진 대신 연습용 후보가 표시됩니다.</p><form id="practiceEntry"><label>연습 번호<select id="seat">'+Array.from({length:29},(_,i)=>'<option value="'+(i+1)+'" '+(seat===i+1?'selected':'')+'>'+num(i+1)+'번</option>').join('')+'</select></label><p id="hint" role="status">본행사 투표에는 반영되지 않습니다.</p><button class="primary" type="submit">연습 시작하기</button></form>'+btn('real','개인 입장권으로 실제 사진 확인','skip'));
+ $('#practiceEntry').onsubmit=async e=>{
+  e.preventDefault();const seat=Number($('#seat').value),b=$('#practiceEntry button');b.disabled=true;
+  try{
+   const auth=await api('join',{invite:joinKey,seat});
+   token=auth.token;sessionStorage.setItem(storageKey,token);sessionStorage.setItem('test-seat',String(seat));panel.close();sync(true)
+  }catch(err){b.disabled=false;if($('#hint'))$('#hint').textContent=err.status?err.message:'인터넷 연결을 확인하세요.'}
+ }
+}
+function shareRehearsal(){
+ if(!admin||!practice||!state.invite)return;
+ modal('<small>REHEARSAL　 /　 참가자 초대</small><h2>연습 링크 공유</h2><p>각자 다른 연습 번호를 선택하면 최대 29명이 참여할 수 있어요. 개인 사진은 입장권으로 인증한 사람에게만 보입니다.</p><input aria-label="연습 링크" readonly id="inviteLink">'+btn('copyInvite','링크 복사','primary')+'<a target="_blank" rel="noopener" id="testOnPC" class="skip">참가자 화면 열기</a>');
+ $('#inviteLink').value=state.invite;$('#testOnPC').href=state.invite
 }
 </script><script>// Original parametric trophy sculptures. Depth-buffered normals and studio reflections.
 const PI=Math.PI, {sin,cos,pow,sqrt,abs,max,min}=Math, TAU=2*PI;

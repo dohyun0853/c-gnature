@@ -10,3 +10,5 @@ writeFileSync('dist/server/index.js','const html='+JSON.stringify(page)+';\n'+re
 
 mkdirSync('docs',{recursive:true})
 writeFileSync('docs/index.html',page.replace('__ROLE__','guest'))
+mkdirSync('docs/practice',{recursive:true})
+copyFileSync('docs/index.html','docs/practice/index.html')

@@ -27,7 +27,12 @@ function equal(a,b){
  return diff===0
 }
 async function handle(req,env){
- const url=new URL(req.url),path=url.pathname,db=env.DB
+ const url=new URL(req.url),db=env.DB
+ const practice=url.pathname.startsWith('/practice/')
+ const path=practice?url.pathname.slice(9):url.pathname
+ const table=practice?'rehearsal':'event'
+ const photoCookie=practice?'__Host-practice-photo':'__Host-photo'
+ if(practice)need(['/','/admin','/screen','/state','/vote','/control','/login','/join'].includes(path)||/^\/media\/(p\d+\.jpg|v\d\.mp4)$/.test(path),404)
  const sql=(s,...p)=>p.length?db.prepare(s).bind(...p):db.prepare(s)
  const now=Date.now()
  const getCookie=name=>(req.headers.get('Cookie')||'').split(/;\s*/).find(v=>v.startsWith(name+'='))?.slice(name.length+1)
@@ -36,10 +41,11 @@ async function handle(req,env){
  const session=getCookie('__Host-stage')
  const host=async()=>!fromPages&&session&&!!await sql('SELECT 1 FROM operator_sessions WHERE digest=? AND expires>?',await digest(session),now).first()
  const provision=()=>authorized(req.headers.get('X-Host-Key'))
+ let demo=false
  const member=async token=>{
    need(token&&token.length<130,401,'개인 입장권이 필요합니다.')
-   let row=await sql('SELECT member FROM sessions WHERE digest=? AND expires>?',await digest(token),now).first()
-   need(row,401,'다시 입장해 주세요.');return row.member
+   let row=await sql(practice?'SELECT member,demo FROM rehearsal_sessions WHERE digest=? AND expires>?':'SELECT member FROM sessions WHERE digest=? AND expires>?',await digest(token),now).first()
+   need(row,401,'다시 입장해 주세요.');demo=!!row.demo;return row.member
  }
  if(req.method==='GET'){
   if(['/','/admin','/screen'].includes(path)){
@@ -49,7 +55,8 @@ async function handle(req,env){
   need(fileAllowed.test(name),404)
   if(!await host()){
     need(/^p\d+\.jpg$|^v\d\.mp4$/.test(name),403)
-    await member(fromPages?req.headers.get('X-Pass'):getCookie('__Host-photo'))
+    await member(fromPages?req.headers.get('X-Pass'):getCookie(photoCookie))
+    need(!demo,403)
   }
   const range=req.headers.get('Range')
   const obj=await env.BUCKET.get(name,range?{range:req.headers}:undefined)
@@ -114,6 +121,13 @@ async function handle(req,env){
     ...proofs.map((p,i)=>sql('INSERT INTO logins VALUES(?,?)',p,i))])
   return ok()
  }
+ if(practice&&path==='/join'){
+  need(typeof env.PRACTICE_INVITE==='string'&&env.PRACTICE_INVITE.length===32&&d.invite===env.PRACTICE_INVITE,403,'리허설 초대 링크를 확인해 주세요.')
+  need(Number.isInteger(d.seat)&&d.seat>=1&&d.seat<=29)
+  const token=random()
+  await sql('INSERT INTO rehearsal_sessions VALUES(?,?,1,?)',await digest(token),d.seat-1,now+43200000).run()
+  return json({token},200,cookie(photoCookie,token))
+ }
  if(path==='/login'){
   need(isKey(d.proof),401)
   const source=await digest(req.headers.get('CF-Connecting-IP')||'site')
@@ -125,14 +139,25 @@ async function handle(req,env){
    throw json({error:'입장 번호 또는 생년월일을 확인하세요.'},401)
   }
   const token=random()
-  await sql('INSERT INTO sessions VALUES(?,?,?)',await digest(token),account.member,now+43200000).run()
-  return json({token},200,cookie('__Host-photo',token))
+  await sql(practice?'INSERT INTO rehearsal_sessions VALUES(?,?,0,?)':'INSERT INTO sessions VALUES(?,?,?)',await digest(token),account.member,now+43200000).run()
+  return json({token},200,cookie(photoCookie,token))
  }
  const token=req.headers.get('X-Pass'),manager=token==='local'&&await host()
  const who=manager?null:await member(token)
- const row=await sql('SELECT * FROM event WHERE id=1').first()
+ const row=await sql(practice?'SELECT e.data,e.assets,r.stage FROM event e LEFT JOIN rehearsal r ON r.id=e.id WHERE e.id=1':'SELECT * FROM event WHERE id=1').first()
  need(row,503,'행사를 준비 중입니다.')
- const s=JSON.parse(row.stage),{names,cats}=JSON.parse(row.data),assets=JSON.parse(row.assets)
+ const {names,cats}=JSON.parse(row.data),assets=demo?{}:JSON.parse(row.assets)
+ const fresh=rev=>({idx:0,phase:'lobby',rev,until:0,seen:{},totals:cats.slice(0,10).map(c=>c.list.map(()=>0))})
+ if(practice&&!row.stage){
+  await sql('INSERT OR IGNORE INTO rehearsal VALUES(1,?)',JSON.stringify(fresh(1))).run()
+  row.stage=(await sql('SELECT stage FROM rehearsal WHERE id=1').first()).stage
+ }
+ const s=JSON.parse(row.stage)
+ if(demo){
+  const alias=new Map(names.map((n,i)=>[n,'후보 '+String(i+1).padStart(2,'0')]))
+  for(const c of cats)c.list=c.list.map(p=>p.split('♡').map(n=>alias.get(n)||'모두').join('♡'))
+  names.splice(0,names.length,...alias.values())
+ }
  const {idx,rev}=s
  const total=Object.keys(s.seen).length
  // Reveal is derived from the server clock. The stage row stays locked to the same round.
@@ -140,14 +165,15 @@ async function handle(req,env){
  if(path==='/state'){
   const published=['results','ending'].includes(s.phase)
   const state={idx,rev:rev*2+Number(published),phase:s.phase,total,done:who!==null&&!!s.seen[who],
-   remaining:Math.max(0,s.until-now),media:Math.max(0,...Object.values(assets)),practice:false}
+   remaining:Math.max(0,s.until-now),media:Math.max(0,...Object.values(assets)),practice,demo}
   if(d.full){
    if(idx<10||!published)cats[10].list=[]
    const files=Object.fromEntries(Object.entries(assets).filter(([k])=>/^(p\d+\.jpg|v\d\.mp4)$/.test(k)))
-   Object.assign(state,{names,cats,files,urls:[site]})
+   Object.assign(state,{names,cats,files,urls:[practice?site+"practice/":site]})
   }
+  if(practice&&manager&&d.full&&env.PRACTICE_INVITE)state.invite=site+'practice/#join='+env.PRACTICE_INVITE
   if(d.full||published)state.history=Object.fromEntries(s.totals.slice(0,idx+Number(published)).map((t,i)=>[i,t]))
-  return json(state,200,!manager&&d.full?cookie('__Host-photo',token):{})
+  return json(state,200,!manager&&d.full?cookie(photoCookie,token):{})
  }
  need(d.rev===rev*2+Number(['results','ending'].includes(s.phase)),409,'진행 단계가 변경되었습니다.')
  if(path==='/vote'){
@@ -155,12 +181,17 @@ async function handle(req,env){
   need(Number.isInteger(d.choice)&&d.choice>=0&&d.choice<cats[idx].list.length)
   // One conditional write for both participation and tally. No ballot table or voter-choice records.
   const seen='$.'+'"seen"."'+who+'"',count='$.totals['+idx+']['+d.choice+']'
-  const result=await sql("UPDATE event SET stage=json_set(stage,?,1,?,json_extract(stage,?)+1) WHERE id=1 AND json_extract(stage,'$.rev')=? AND json_extract(stage,?) IS NULL",seen,count,count,rev,seen).run()
+  const result=await sql("UPDATE "+table+" SET stage=json_set(stage,?,1,?,json_extract(stage,?)+1) WHERE id=1 AND json_extract(stage,'$.rev')=? AND json_extract(stage,?) IS NULL",seen,count,count,rev,seen).run()
   need(result.meta.changes===1,409,'이미 투표했거나 투표가 마감되었습니다.')
   return ok()
  }
  need(path==='/control'&&manager,403)
  const action=d.action
+ if(action==='reset'&&practice){
+  const r=await sql("UPDATE rehearsal SET stage=? WHERE id=1 AND json_extract(stage,'$.rev')=?",JSON.stringify(fresh(rev+1)),rev).run()
+  need(r.meta.changes===1,409)
+  return ok()
+ }
  if(s.phase==='lobby'&&action==='intro')s.phase='intro'
  else if(s.phase==='intro'&&idx<10&&action==='open')s.phase='voting'
  else if((s.phase==='voting'&&action==='close'&&total>0)||(idx===10&&s.phase==='intro'&&action==='grand')){
@@ -170,14 +201,15 @@ async function handle(req,env){
  else throw json({error:'현재 단계에서 진행할 수 없습니다.'},409)
  s.rev++
  // Keep late votes that committed between the read and the close.
- const result=await sql("UPDATE event SET stage=json_set(stage,'$.rev',?,'$.phase',?,'$.idx',?,'$.until',?,'$.seen',json(CASE WHEN ? THEN '{}' ELSE json_extract(stage,'$.seen') END)) WHERE id=1 AND json_extract(stage,'$.rev')=?",s.rev,s.phase,s.idx,s.until,Number(action==='next'),rev).run()
+ const result=await sql("UPDATE "+table+" SET stage=json_set(stage,'$.rev',?,'$.phase',?,'$.idx',?,'$.until',?,'$.seen',json(CASE WHEN ? THEN '{}' ELSE json_extract(stage,'$.seen') END)) WHERE id=1 AND json_extract(stage,'$.rev')=?",s.rev,s.phase,s.idx,s.until,Number(action==='next'),rev).run()
  need(result.meta.changes===1,409)
  return ok()
 }
 export default {async fetch(request,env){
  const origin=request.headers.get('Origin'),path=new URL(request.url).pathname
  const cross=origin===pages
- if(cross&& !(['/login','/state','/vote'].includes(path)||/^\/media\/(p\d+\.jpg|v\d\.mp4)$/.test(path)))return json({error:'권한이 없습니다.'},403)
+ const permitted=path.startsWith('/practice/')?path.slice(9):path
+ if(cross&& !(['/login','/state','/vote','/join'].includes(permitted)||/^\/media\/(p\d+\.jpg|v\d\.mp4)$/.test(permitted)))return json({error:'권한이 없습니다.'},403)
  let result
  try{result=cross&&request.method==='OPTIONS'?new Response(null,{status:204}):await handle(request,env)}
  catch(e){result=e instanceof Response?e:json({error:'서버 연결을 확인해 주세요.'},500)}

@@ -10,7 +10,9 @@ db.exec(readFileSync('drizzle/0000_awards.sql','utf8'))
 db.exec(readFileSync('drizzle/0001_operators.sql','utf8'))
 const setup=randomBytes(24).toString('hex'),password=randomBytes(18).toString('hex')
 let session=''
-const env={ADMIN_DIGEST:hash(hostKey),ENROLL_DIGEST:hash(setup),ENROLL_UNTIL:String(Date.now()+360000),DB:{
+db.exec(readFileSync('drizzle/0002_rehearsal.sql','utf8'))
+const invite=randomBytes(16).toString('hex')
+const env={PRACTICE_INVITE:invite,ADMIN_DIGEST:hash(hostKey),ENROLL_DIGEST:hash(setup),ENROLL_UNTIL:String(Date.now()+360000),DB:{
  prepare(s){const stmt=db.prepare(s);let p=[];return {
  bind(...params){p=params;return this},first(){return stmt.get(...p)},
  run(){return {meta:stmt.run(...p)}}}},
@@ -20,7 +22,7 @@ const call=async(path,body,token='',expected=200)=>{
  const headers={'X-Event':'signature','X-Pass':token}
  if(path==='setup')headers['X-Host-Key']=hostKey
  if(token==='local')headers.Cookie=session
- if(token!=='local'&&['login','state','vote'].includes(path))headers.Origin='https://dohyun0853.github.io'
+ if(token!=='local'&&['login','state','vote','join'].includes(path.split('/').at(-1)))headers.Origin='https://dohyun0853.github.io'
  let res=await server.fetch(new Request('https://test.invalid/'+path,{method:'POST',headers,body:JSON.stringify(body)}),env)
  assert.equal(res.status,expected,path)
  if(headers.Origin)assert.equal(res.headers.get('Access-Control-Allow-Origin'),headers.Origin)
@@ -49,6 +51,35 @@ const state=()=>call('state',{full:true},tokens[0])
 const control=async action=>call('control',{action,rev:(await state()).rev},'local')
 await call('control',{action:'intro',rev:2},tokens[0],403)
 await control('intro')
+const beforePractice=db.prepare('SELECT * FROM event').get()
+const guests=await Promise.all(names.map(async (_,i)=>(await call('practice/join',{seat:i+1,invite})).token))
+const real=(await call('practice/login',{proof:hash(names[0])})).token
+await call('practice/join',{invite:'bad',seat:1},'',403)
+await call('practice/state',{full:true},tokens[0],401)
+await call('state',{full:true},guests[0],401)
+await call('state',{full:true},real,401)
+const practiceState=()=>call('practice/state',{full:true},guests[0])
+const practiceControl=async action=>call('practice/control',{action,rev:(await practiceState()).rev},'local')
+assert.deepEqual((await call('practice/state',{full:true},real)).names,names)
+assert.ok(!(await practiceState()).names.includes(names[0]))
+assert.equal((await practiceState()).invite,undefined)
+assert.ok((await call('practice/state',{full:true},'local')).invite.endsWith(invite))
+await practiceControl('intro')
+await practiceControl('open')
+const rrev=(await practiceState()).rev
+await Promise.all(guests.map((t,i)=>call('practice/vote',{choice:i%4,idx:0,rev:rrev},t)))
+await call('practice/vote',{choice:1,idx:0,rev:rrev},real,409)
+assert.equal((await practiceState()).total,29)
+assert.equal((await practiceState()).history[0],undefined)
+await practiceControl('close')
+db.exec("UPDATE rehearsal SET stage=json_set(stage,'$.until',0)")
+assert.deepEqual((await practiceState()).history[0],[8,7,7,7])
+await practiceControl('reset')
+assert.equal((await practiceState()).phase,'lobby')
+assert.equal((await practiceState()).total,0)
+assert.deepEqual(beforePractice,db.prepare('SELECT * FROM event').get())
+await call('control',{action:'reset',rev:(await state()).rev},'local',409)
+console.log('PASS: separate rehearsal, 29 virtual seats, restricted media, reset leaves live event untouched')
 for(let idx=0;idx<=10;idx++){
  if(idx<10){
   await control('open')

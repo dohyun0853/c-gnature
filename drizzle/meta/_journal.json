@@ -15,6 +15,13 @@
       "when": 1798701480644,
       "tag": "0001_operators",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798702340752,
+      "tag": "0002_rehearsal",
+      "breakpoints": true
     }
   ]
 }
