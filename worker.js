@@ -1,0 +1,142 @@
+// The build supplies the public HTML shell. All event data is provisioned at runtime.
+const headers={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','X-Robots-Tag':'noindex, noarchive',
+ 'Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; base-uri 'none'; object-src 'none'; frame-ancestors 'none'"}
+const response=(body,mime,status=200,extra={})=>new Response(body,{status,headers:{...headers,'Content-Type':mime,...extra}})
+const json=(data,status=200,extra)=>response(JSON.stringify(data),'application/json; charset=utf-8',status,extra)
+const ok=()=>json({ok:true})
+const need=(v,status=400,msg='요청을 확인해 주세요.')=>{if(!v)throw json({error:msg},status)}
+const cookie=(name,v,ttl=43200)=>({'Set-Cookie':name+'='+v+'; Max-Age='+ttl+'; HttpOnly; Path=/; SameSite=Strict; Secure'})
+const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),v=>v.toString(16).padStart(2,'0')).join('')
+const random=()=>crypto.randomUUID()+crypto.randomUUID()
+const types={'jpg':'image/jpeg','mp4':'video/mp4','mp3':'audio/mpeg','html':'text/html; charset=utf-8'}
+const fileAllowed=/^(?:p(?:[0-9]|[12][0-9])\.jpg|v[0-3]\.mp4|gala\.mp3|drum\.mp3|tickets\.html)$/
+const isKey=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x)
+async function handle(req,env){
+ const url=new URL(req.url),path=url.pathname,db=env.DB
+ const sql=(s,...p)=>p.length?db.prepare(s).bind(...p):db.prepare(s)
+ const now=Date.now()
+ const getCookie=name=>(req.headers.get('Cookie')||'').split(/;\s*/).find(v=>v.startsWith(name+'='))?.slice(name.length+1)
+ const authorized=async key=>isKey(key)&&isKey(env.ADMIN_DIGEST)&&(await digest(key))===env.ADMIN_DIGEST
+ const host=async()=>authorized(getCookie('__Host-awards')||req.headers.get('X-Host-Key'))
+ const member=async token=>{
+   need(token&&token.length<130,401,'개인 입장권이 필요합니다.')
+   let row=await sql('SELECT member FROM sessions WHERE digest=? AND expires>?',await digest(token),now).first()
+   need(row,401,'다시 입장해 주세요.');return row.member
+ }
+ if(req.method==='GET'){
+  if(['/','/admin','/screen'].includes(path)){
+    return response(html.replace('__ROLE__',path==='/'?'guest':path.slice(1)),'text/html; charset=utf-8')
+  }
+  let name=path==='/tickets'?'tickets.html':path.startsWith('/media/')?path.slice(7):path.slice(1)
+  need(fileAllowed.test(name),404)
+  if(!await host()){
+    need(/^p\d+\.jpg$|^v\d\.mp4$/.test(name),403)
+    await member(getCookie('__Host-photo'))
+  }
+  const range=req.headers.get('Range')
+  const obj=await env.BUCKET.get(name,range?{range:req.headers}:undefined)
+  need(obj,404,'자료가 아직 등록되지 않았습니다.')
+  const extra={'Accept-Ranges':'bytes'}
+  if(range&&obj.range){
+   const {offset,length}=obj.range
+   extra['Content-Range']='bytes '+offset+'-'+(offset+length-1)+'/'+obj.size
+   extra['Content-Length']=String(length)
+  }else extra['Content-Length']=String(obj.size)
+  return response(obj.body,types[name.split('.').pop()],extra['Content-Range']?206:200,extra)
+ }
+ need(req.method==='POST'&&req.headers.get('X-Event')==='signature',403)
+ if(req.headers.has('Origin'))need(req.headers.get('Origin')===url.origin,403)
+ const length=Number(req.headers.get('content-length')||0)
+ if(path.startsWith('/upload/')){
+  need(await host(),403)
+  const name=path.slice(8)
+  need(fileAllowed.test(name)&&length>0&&length<=80*1024**2,413,'지원하지 않는 형식이거나 너무 큰 파일입니다.')
+  if(name.endsWith('.html'))need(await authorized(req.headers.get('X-Host-Key')),403)
+  await env.BUCKET.put(name,req.body)
+  await sql('UPDATE event SET assets=json_set(assets,?,?) WHERE id=1','$."'+name+'"',now).run()
+  return ok()
+ }
+ need(length<65536,413)
+ const d=await req.json()
+ need(d&&typeof d==='object')
+ if(path==='/host'){
+  need(await authorized(d.key),403)
+  return json({ok:true},200,cookie('__Host-awards',d.key))
+ }
+ if(path==='/logout')return json({ok:true},200,cookie('__Host-awards','',0))
+ if(path==='/setup'){
+  need(await authorized(req.headers.get('X-Host-Key')),403)
+  const {names,cats,proofs}=d
+  need(names.length===29&&cats.length===11&&new Set(proofs).size===29&&proofs.length===29&&proofs.every(isKey))
+  need(names.concat(cats.flatMap(c=>[c.title,...c.list])).every(n=>typeof n==='string'&&n.length<60&&!/[<>&"']/.test(n)))
+  need(!await sql('SELECT id FROM event WHERE id=1').first(),409)
+  const initial={idx:0,phase:'lobby',rev:1,until:0,seen:{},totals:cats.slice(0,10).map(c=>c.list.map(()=>0))}
+  await db.batch([sql("INSERT INTO event VALUES(1,?,?,'{}')",JSON.stringify({names,cats}),JSON.stringify(initial)),
+    ...proofs.map((p,i)=>sql('INSERT INTO logins VALUES(?,?)',p,i))])
+  return ok()
+ }
+ if(path==='/login'){
+  need(isKey(d.proof),401)
+  const source=await digest(req.headers.get('CF-Connecting-IP')||'site')
+  const rate=await sql('SELECT count,until_ms FROM attempts WHERE source=?',source).first()
+  need(!rate||rate.until_ms<=now||rate.count<40,429,'잠시 후 다시 시도해 주세요.')
+  const account=await sql('SELECT member FROM logins WHERE proof=?',await digest(d.proof)).first()
+  if(!account){
+   await sql('INSERT INTO attempts VALUES(?,1,?) ON CONFLICT(source) DO UPDATE SET count=CASE WHEN until_ms<=? THEN 1 ELSE count+1 END, until_ms=CASE WHEN until_ms<=? THEN excluded.until_ms ELSE until_ms END',source,now+60000,now,now).run()
+   throw json({error:'입장 번호 또는 생년월일을 확인하세요.'},401)
+  }
+  const token=random()
+  await sql('INSERT INTO sessions VALUES(?,?,?)',await digest(token),account.member,now+43200000).run()
+  return json({token},200,cookie('__Host-photo',token))
+ }
+ const token=req.headers.get('X-Pass'),manager=token==='local'&&await host()
+ const who=manager?null:await member(token)
+ const row=await sql('SELECT * FROM event WHERE id=1').first()
+ need(row,503,'행사를 준비 중입니다.')
+ const s=JSON.parse(row.stage),{names,cats}=JSON.parse(row.data),assets=JSON.parse(row.assets)
+ const {idx,rev}=s
+ const total=Object.keys(s.seen).length
+ // Reveal is derived from the server clock. The stage row stays locked to the same round.
+ if(s.phase==='drum'&&now>=s.until)s.phase='results'
+ if(path==='/state'){
+  const published=['results','ending'].includes(s.phase)
+  const state={idx,rev:rev*2+Number(published),phase:s.phase,total,done:who!==null&&!!s.seen[who],
+   remaining:Math.max(0,s.until-now),media:Math.max(0,...Object.values(assets)),practice:false}
+  if(d.full){
+   if(idx<10||!published)cats[10].list=[]
+   const files=Object.fromEntries(Object.entries(assets).filter(([k])=>/^(p\d+\.jpg|v\d\.mp4)$/.test(k)))
+   Object.assign(state,{names,cats,files,urls:[url.origin]})
+  }
+  if(d.full||published)state.history=Object.fromEntries(s.totals.slice(0,idx+Number(published)).map((t,i)=>[i,t]))
+  return json(state,200,!manager&&d.full?cookie('__Host-photo',token):{})
+ }
+ need(d.rev===rev*2+Number(['results','ending'].includes(s.phase)),409,'진행 단계가 변경되었습니다.')
+ if(path==='/vote'){
+  need(!manager&&idx===d.idx&&idx<10&&s.phase==='voting',409,'진행 중인 투표가 아닙니다.')
+  need(Number.isInteger(d.choice)&&d.choice>=0&&d.choice<cats[idx].list.length)
+  // One conditional write for both participation and tally. No ballot table or voter-choice records.
+  const seen='$.'+'"seen"."'+who+'"',count='$.totals['+idx+']['+d.choice+']'
+  const result=await sql("UPDATE event SET stage=json_set(stage,?,1,?,json_extract(stage,?)+1) WHERE id=1 AND json_extract(stage,'$.rev')=? AND json_extract(stage,?) IS NULL",seen,count,count,rev,seen).run()
+  need(result.meta.changes===1,409,'이미 투표했거나 투표가 마감되었습니다.')
+  return ok()
+ }
+ need(path==='/control'&&manager,403)
+ const action=d.action
+ if(s.phase==='lobby'&&action==='intro')s.phase='intro'
+ else if(s.phase==='intro'&&idx<10&&action==='open')s.phase='voting'
+ else if((s.phase==='voting'&&action==='close'&&total>0)||(idx===10&&s.phase==='intro'&&action==='grand')){
+  s.phase='drum';s.until=now+4000
+ }else if(s.phase==='results'&&idx<10&&action==='next'){s.phase='intro';s.idx++;s.seen={};s.until=0}
+ else if((idx===10&&s.phase==='results'&&action==='ending')||(s.phase==='ending'&&action==='again'))s.phase='ending'
+ else throw json({error:'현재 단계에서 진행할 수 없습니다.'},409)
+ s.rev++
+ // Keep late votes that committed between the read and the close.
+ const result=await sql("UPDATE event SET stage=json_set(stage,'$.rev',?,'$.phase',?,'$.idx',?,'$.until',?,'$.seen',json(CASE WHEN ? THEN '{}' ELSE json_extract(stage,'$.seen') END)) WHERE id=1 AND json_extract(stage,'$.rev')=?",s.rev,s.phase,s.idx,s.until,Number(action==='next'),rev).run()
+ need(result.meta.changes===1,409)
+ return ok()
+}
+export default {async fetch(request,env){
+ try{return await handle(request,env)}
+ catch(e){return e instanceof Response?e:json({error:'서버 연결을 확인해 주세요.'},500)}
+}}
+

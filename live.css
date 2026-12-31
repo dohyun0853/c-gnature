@@ -1,0 +1,80 @@
+header a{color:inherit;text-decoration:none;font-weight:600;font-size:14px}
+header nav button,header nav a{display:inline-flex;align-items:center;justify-content:center;min-height:44px}
+header .word{display:flex;align-items:center}
+.admin #show{padding-bottom:140px}
+.admin .hero{height:calc(100svh - 94px);min-height:540px}
+.admin .runway{height:auto!important}
+.admin .foot,.admin #program,.admin .scroll{display:none}
+.admin #controls{position:fixed;bottom:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;background:#081918fa;border-top:1px solid #ddbc825c;z-index:10;padding:14px 4%;gap:12px}
+.operator{display:grid;gap:1px}.operator span{font-size:12px;color:var(--mute)}
+.opactions,.mixer{display:flex;align-items:center;gap:18px;font-size:14px}
+.mixer input{width:104px;margin:0;padding:0;accent-color:var(--accent)}
+.audition{color:var(--accent)}
+.admin .line,.guest .line,.screen .line{grid-template-columns:42px 1fr auto}
+#network{position:fixed;top:86px;z-index:30;left:50%;transform:translateX(-50%);background:#ffdf9b;color:#21180a;border-radius:5px;padding:8px 18px}
+#show .strip .avatar,#show .choices .avatar,.winners .avatar,.cast .avatar,.spiral .avatar{aspect-ratio:3/4;background:#081717}
+#show .pair{aspect-ratio:4/5}
+#show .pair .avatar{aspect-ratio:auto}
+#show .pair img{object-fit:contain}
+#show .winners>div:has(.pair){width:min(440px,80vw)}
+#show .winners .pair{aspect-ratio:3/2}
+#show .avatar img{object-position:center 30%}
+#show .avatar img[src*="/p29.jpg"]{object-fit:contain;object-position:center}
+#show .winners>div:has(img[src*="/p29.jpg"]){width:min(660px,82vw)}
+#show .winners .avatar:has(img[src*="/p29.jpg"]){aspect-ratio:1.55}
+.crawl .group{display:block;width:min(78vw,700px);margin:56px auto 0;border-radius:8px}
+#show .cinema .avatar{width:min(220px,70%);margin:auto}
+#show .strip,.choices{max-width:1060px}
+#show .center{width:100%;max-width:1200px}
+#show{grid-template-columns:minmax(0,1fr)}
+.admin .choices article,.screen .choices article{width:min(20%,230px);min-width:0}
+.track .progress{transition:width .4s}
+.drumring{height:76px;width:76px;border:2px solid #dabb8044;border-top-color:#fee4ab;margin:42px auto;border-radius:50%;animation:spinning 1s linear infinite}
+@keyframes spinning{to{transform:rotate(360deg)}}
+.admin #show.ending,.admin #show.rolling{height:calc(100svh - 96px);min-height:0;padding:0}
+.admin .center h2,.screen .center h2{font-size:clamp(26px,4vw,60px)}
+.admin .center .strip,.admin .center .winners{margin-block:18px}
+.screen .center h2{font-size:clamp(36px,5vw,78px)}
+.screen .meter{max-width:740px}
+.screen .meter>div:first-child{font-size:23px}
+.screen .winners>div{width:min(26vw,34vh)}
+.screen .winners h3{font-size:clamp(36px,4vw,76px)}
+.gala .standby{font:600 16px "Pretendard Awards";color:var(--accent);margin-top:0;letter-spacing:0}
+.guest .choice b{font-family:"Pretendard Awards",sans-serif;font-weight:600}
+@media(min-width:901px){
+ .admin #show:not(.ending,.rolling){padding-block:87px 110px}
+ .admin .center>h2,.screen .center>h2{margin:10px auto 14px;font-size:clamp(30px,6.2vh,74px)}
+ .admin #show .winners>div{width:min(23vh,235px)}
+ .admin #show .winners>div:has(.pair){width:min(43vh,410px)}
+ .admin #show .winners>div:has(img[src*="p29.jpg"]){width:min(46vh,480px)}
+ .screen #show .winners>div:has(img[src*="p29.jpg"]){width:min(55vh,620px)}
+ .admin .winners h3,.screen .winners h3{margin-top:12px;font-size:clamp(23px,4.6vh,62px)}
+ .screen .winners>div{width:min(26vw,30vh)}
+ .screen #show .winners>div:has(.pair){width:min(52vh,450px)}
+ :is(.screen,.admin) #show .winners:has(>div:nth-child(3))>div{width:min(16vh,14%)}
+ :is(.screen,.admin) #show .winners:has(>div:nth-child(3))>div:has(.pair){width:min(32vh,22%)}
+ :is(.screen,.admin) #show .winners:has(>div:nth-child(3)) h3{font-size:clamp(17px,2.6vh,28px)}
+ :is(.admin,.screen) .center details{margin-bottom:0}
+ :is(.admin,.screen) .center .choices,:is(.admin,.screen) .meter{margin-block:16px}
+ :is(.admin,.screen) #show :is(.strip:not(.cinema),.choices) article{width:min(27vh,20%)}
+}
+.reveal .center{position:relative;isolation:isolate}
+.reveal .center:before{content:"";position:absolute;inset:-15vh 0;z-index:-1;background:radial-gradient(closest-side,#f7c37130,transparent);animation:shine 3.9s both}
+.reveal .drumring{width:min(52vw,290px);height:50px;border:0;display:flex;gap:5px;align-items:center;justify-content:center;animation:none}
+.drumring i{display:block;width:2px;height:100%;background:linear-gradient(transparent,#ffdf97 30% 70%,transparent);animation:beat .46s ease-in-out infinite alternate;animation-delay:var(--delay);transform:scaleY(.15)}
+@keyframes beat{to{transform:scaleY(var(--peak))}}
+@keyframes shine{from{opacity:.1;transform:scale(.4)}to{opacity:1;transform:scale(1.18)}}
+.paused .drumring i,.paused .reveal .center:before{animation:none}
+@media(max-width:900px){
+.admin .hero{height:calc(100svh - 152px)}
+.admin #controls{flex-wrap:wrap;padding:10px 3%;gap:6px}.mixer{gap:12px}.mixer input{width:72px}
+.admin #show{padding-bottom:190px}.admin .opactions{width:100%;justify-content:flex-end}.opactions .primary{font-size:14px;min-height:46px}
+.admin header{padding:10px 3%}.admin header nav{gap:8px;flex-wrap:wrap}.admin nav a,.admin nav button{font-size:12px}.admin .word{display:none}
+.admin #show.rolling{height:calc(100svh - 170px)}
+.admin .choices article,.screen .choices article{width:100%}
+#show .strip:not(.cinema) .avatar,#show .choices .avatar{aspect-ratio:1/1.06}#show .pair .avatar{aspect-ratio:auto}
+.guest .primary[data-act=confirm]{position:sticky;bottom:14px;z-index:2;box-shadow:0 5px 25px #0006}
+.gala .standby{font-size:14px}
+}
+@media(max-width:550px){.admin .mixer{width:100%;justify-content:space-evenly}.admin .operator{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.operator b{font-size:14px}.admin .opactions{justify-content:center}.admin .center .choices{margin-block:12px}}
+
