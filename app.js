@@ -351,7 +351,7 @@ function hostForm(setup=''){
 
 function seatPicker(){
  const seat=Number(sessionStorage.getItem('test-seat'))||1;
- modal('<small>REHEARSAL　 /　 투표 연습</small><h2>리허설 입장</h2><p>휴대폰마다 다른 번호를 골라 주세요. 이 화면에서는 실제 이름과 사진 대신 연습용 후보가 표시됩니다.</p><form id="practiceEntry"><label>연습 번호<select id="seat">'+Array.from({length:29},(_,i)=>'<option value="'+(i+1)+'" '+(seat===i+1?'selected':'')+'>'+num(i+1)+'번</option>').join('')+'</select></label><p id="hint" role="status">본행사 투표에는 반영되지 않습니다.</p><button class="primary" type="submit">연습 시작하기</button></form>'+btn('real','개인 입장권으로 실제 사진 확인','skip'));
+ modal('<small>REHEARSAL　 /　 투표 연습</small><h2>리허설 입장</h2><p>휴대폰마다 다른 번호를 골라 주세요. 본행사와 같은 후보 이름과 사진으로 연습합니다.</p><form id="practiceEntry"><label>연습 번호<select id="seat">'+Array.from({length:29},(_,i)=>'<option value="'+(i+1)+'" '+(seat===i+1?'selected':'')+'>'+num(i+1)+'번</option>').join('')+'</select></label><p id="hint" role="status">본행사 투표에는 반영되지 않습니다.</p><button class="primary" type="submit">연습 시작하기</button></form>'+btn('real','개인 입장권으로 연습하기','skip'));
  $('#practiceEntry').onsubmit=async e=>{
   e.preventDefault();const seat=Number($('#seat').value),b=$('#practiceEntry button');b.disabled=true;
   try{
@@ -362,6 +362,6 @@ function seatPicker(){
 }
 function shareRehearsal(){
  if(!admin||!practice||!state.invite)return;
- modal('<small>REHEARSAL　 /　 참가자 초대</small><h2>연습 링크 공유</h2><p>각자 다른 연습 번호를 선택하면 최대 29명이 참여할 수 있어요. 개인 사진은 입장권으로 인증한 사람에게만 보입니다.</p><input aria-label="연습 링크" readonly id="inviteLink">'+btn('copyInvite','링크 복사','primary')+'<a target="_blank" rel="noopener" id="testOnPC" class="skip">참가자 화면 열기</a>');
+ modal('<small>REHEARSAL　 /　 참가자 초대</small><h2>연습 링크 공유</h2><p>각자 다른 연습 번호를 선택하면 최대 29명이 참여할 수 있어요. 실제 이름과 사진이 보이므로 행사 참가자에게만 공유하세요.</p><input aria-label="연습 링크" readonly id="inviteLink">'+btn('copyInvite','링크 복사','primary')+'<a target="_blank" rel="noopener" id="testOnPC" class="skip">참가자 화면 열기</a>');
  $('#inviteLink').value=state.invite;$('#testOnPC').href=state.invite
 }

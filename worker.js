@@ -9,7 +9,7 @@ const cookie=(name,v,ttl=43200)=>({'Set-Cookie':name+'='+v+'; Max-Age='+ttl+'; H
 const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),v=>v.toString(16).padStart(2,'0')).join('')
 const random=()=>crypto.randomUUID()+crypto.randomUUID()
 const types={'jpg':'image/jpeg','mp4':'video/mp4','mp3':'audio/mpeg','html':'text/html; charset=utf-8'}
-const fileAllowed=/^(?:p(?:[0-9]|[12][0-9])\.jpg|v[0-3]\.mp4|gala\.mp3|drum\.mp3|tickets\.html)$/
+const fileAllowed=/^(?:p(?:[0-9]|[12][0-9])\.jpg|v[0-3]\.mp4|gala\.mp3|drum\.mp3|tickets\.(?:html|pdf))$/
 const isKey=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x)
 const pages='https://dohyun0853.github.io'
 const site=pages+'/c-gnature/'
@@ -56,12 +56,12 @@ async function handle(req,env){
   if(!await host()){
     need(/^p\d+\.jpg$|^v\d\.mp4$/.test(name),403)
     await member(fromPages?req.headers.get('X-Pass'):getCookie(photoCookie))
-    need(!demo,403)
   }
   const range=req.headers.get('Range')
   const obj=await env.BUCKET.get(name,range?{range:req.headers}:undefined)
   need(obj,404,'자료가 아직 등록되지 않았습니다.')
   const extra={'Accept-Ranges':'bytes'}
+  if(name==='tickets.pdf')extra['Content-Disposition']='attachment; filename="C-gnature-Awards-2026-A4.pdf"'
   if(range&&obj.range){
    const {offset,length}=obj.range
    extra['Content-Range']='bytes '+offset+'-'+(offset+length-1)+'/'+obj.size
@@ -76,7 +76,7 @@ async function handle(req,env){
   need(await host()||await provision(),403)
   const name=path.slice(8)
   need(fileAllowed.test(name)&&length>0&&length<=80*1024**2,413,'지원하지 않는 형식이거나 너무 큰 파일입니다.')
-  if(name.endsWith('.html'))need(await authorized(req.headers.get('X-Host-Key')),403)
+  if(name.startsWith('tickets.'))need(await authorized(req.headers.get('X-Host-Key')),403)
   await env.BUCKET.put(name,req.body)
   await sql('UPDATE event SET assets=json_set(assets,?,?) WHERE id=1','$."'+name+'"',now).run()
   return ok()
@@ -146,18 +146,14 @@ async function handle(req,env){
  const who=manager?null:await member(token)
  const row=await sql(practice?'SELECT e.data,e.assets,r.stage FROM event e LEFT JOIN rehearsal r ON r.id=e.id WHERE e.id=1':'SELECT * FROM event WHERE id=1').first()
  need(row,503,'행사를 준비 중입니다.')
- const {names,cats}=JSON.parse(row.data),assets=demo?{}:JSON.parse(row.assets)
+ const {names,cats}=JSON.parse(row.data),assets=JSON.parse(row.assets)
  const fresh=rev=>({idx:0,phase:'lobby',rev,until:0,seen:{},totals:cats.slice(0,10).map(c=>c.list.map(()=>0))})
  if(practice&&!row.stage){
   await sql('INSERT OR IGNORE INTO rehearsal VALUES(1,?)',JSON.stringify(fresh(1))).run()
   row.stage=(await sql('SELECT stage FROM rehearsal WHERE id=1').first()).stage
  }
  const s=JSON.parse(row.stage)
- if(demo){
-  const alias=new Map(names.map((n,i)=>[n,'후보 '+String(i+1).padStart(2,'0')]))
-  for(const c of cats)c.list=c.list.map(p=>p.split('♡').map(n=>alias.get(n)||'모두').join('♡'))
-  names.splice(0,names.length,...alias.values())
- }
+
  const {idx,rev}=s
  const total=Object.keys(s.seen).length
  // Reveal is derived from the server clock. The stage row stays locked to the same round.
