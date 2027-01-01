@@ -29,10 +29,6 @@ h1{font:normal min(14.1vw,18vh) / 1.2 pen,serif;letter-spacing:-.045em;margin:1.
 body.dark header{color:white}body.dark .listen{border-color:#ffffff70}body.dark .quick{display:none}
 #question,#verse{position:relative;z-index:2;animation:hello .85s both;font:500 clamp(23px,3.6vw,47px)/1.67 var(--serif);letter-spacing:-.05em}
 #question small,#verse small,.caption small{display:block;font:normal 38px pen;letter-spacing:.02em;color:#ffd5ad;margin-bottom:21px}
-#frames,#screen,#filmvideo{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-#frames{object-fit:cover;background:url(seasons.webp) 0 0/200% 200% no-repeat;width:max(100vw,150dvh);height:max(100dvh,66.667vw);left:50%;top:50%;transform:translate(-50%,-50%)}#screen{overflow:hidden}#screen:after{content:'';position:absolute;inset:0;background:linear-gradient(#14253a55,transparent 32%,transparent 44%,#0c193194 87%,#0b1529b8)}
-.caption{position:absolute;bottom:19%;width:100%;font:600 clamp(18px,2.5vw,31px)/1.65 var(--serif);text-shadow:0 1px 12px #223148;z-index:2}.caption small{color:#fff2db;margin-bottom:6px;font-size:38px}
-.appear{animation:fade .85s both}@keyframes fade{from{opacity:0}to{opacity:1}}
 .skip,.playback{position:absolute;bottom:max(35px,env(safe-area-inset-bottom));z-index:3;padding:12px 16px;gap:7px;color:white;background:#11203b55;border-radius:35px;font-size:14px}.skip{right:4vw}.playback{left:4vw;font-size:13px}.skip svg{width:17px}.track{position:absolute;bottom:0;width:100%;height:4px;background:#ffffff33;z-index:2}.track div{height:100%;background:#ffeac9;width:0}
 #invite{background:none 54% center/cover;display:grid;place-items:center;animation:fade 1.2s both}
 #invite:before{content:'';position:absolute;inset:0;background:#203a5877;backdrop-filter:blur(5px)}
@@ -132,6 +128,56 @@ dialog{padding:0;border:0;max-height:90dvh;width:min(91vw,468px);color:var(--ink
 button:disabled{opacity:.6;cursor:wait}.note.mine{outline:2px solid #6683ae;outline-offset:2px}.note.empty.mine{background:#ffffff88;color:#30558c}.note.empty.mine b{text-align:center}.note.empty:not(.mine){cursor:default}.note.empty:not(.mine):hover{transform:none;box-shadow:none}#author{font-size:16px}
 #sender{font-size:18px;margin-top:12px}#whole{max-height:50vh;overflow:auto}.note p{font-size:15px}
 @media(max-width:590px){#wall{padding-top:88px}#gate{margin-top:22px}#gate p{font-size:14px}.note p{font-size:14px}}
+
+#player{position:absolute;inset:0;background:#080e18;color:#fff;display:grid;place-items:center;--gutter:max(4vw,env(safe-area-inset-left),env(safe-area-inset-right))}
+#filmvideo{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;cursor:pointer;background:#080e18}
+.filmheading{display:none}
+#filmstatus,#resume{z-index:3;max-width:88%;position:absolute;background:#0c172de6;padding:13px 22px;border-radius:32px;line-height:1.6}
+#filmstatus{top:23%;pointer-events:none;font-size:14px}
+#resume{min-height:52px;border:1px solid #ffebcd80}
+.filmbar{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(transparent,#060c18d9);padding:22px var(--gutter) max(9px,env(safe-area-inset-bottom));transition:opacity .22s}
+.buttons,.buttons button,.timeline{display:flex;align-items:center}
+.buttons{justify-content:space-between;gap:6px}
+.buttons button{min-height:44px;gap:6px;font-size:14px;justify-content:center;min-width:74px;text-shadow:0 1px 5px #000}
+.buttons svg{width:16px;height:16px}
+.timeline{font:13px pr,sans-serif;font-variant-numeric:tabular-nums;gap:14px}
+#seek{margin:0;min-width:0;flex:1;cursor:pointer;height:32px;appearance:none;-webkit-appearance:none;background:linear-gradient(to right,#ffdfb9 var(--pct,0%),#ffffff54 var(--pct,0%)) center/100% 3px no-repeat;touch-action:pan-y}
+#seek::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:100%;background:#ffe4bf}
+#seek::-moz-range-thumb{width:13px;height:13px;border:0;background:#ffe4bf;border-radius:50%}
+body.watching header{padding-top:max(10px,env(safe-area-inset-top));padding-bottom:20px;background:linear-gradient(#060c1888,transparent);transition:opacity .22s}
+body.wide header{display:none}
+body.quiet .filmbar,body.quiet header{opacity:0;pointer-events:none}
+body.quiet .filmbar *,body.quiet header *{pointer-events:none}
+@media(orientation:portrait){
+ body.watching:not(.wide) header{padding-top:max(22px,env(safe-area-inset-top));background:none;opacity:1}
+ body:not(.wide) #player{background:radial-gradient(ellipse at center,#233756,#0b1426);--gutter:5vw}
+ body:not(.wide) #filmvideo{top:50%;height:auto;aspect-ratio:16/9;transform:translateY(-50%)}
+ body:not(.wide) .filmbar{background:none;bottom:auto;top:calc(50% + 28.125vw);padding-top:8px}
+ body:not(.wide) .filmheading{display:block;position:absolute;bottom:calc(50% + 28.125vw + 4vh);font:clamp(34px,11vw,58px) pen;color:#ffdfb9}
+ body:not(.wide) #filmstatus{top:auto;bottom:calc(50% + 28.125vw + 8px)}
+ body.wide #player{inset:50% auto auto 50%;width:100vh;height:100vw;width:100dvh;height:100dvw;transform:translate(-50%,-50%) rotate(90deg);--gutter:max(4vh,env(safe-area-inset-top),env(safe-area-inset-bottom))}
+}
+@media(orientation:portrait) and (max-aspect-ratio:1/2){body:not(.wide) .filmbar{padding-top:14px}}
+@media(orientation:portrait) and (min-aspect-ratio:4/5){body:not(.wide) .filmheading{display:none}}
+@media(max-height:500px){.filmbar{padding-top:5px}.buttons button{font-size:13px}.timeline{height:24px}}
+/* Keep the lower part of the picture clear for the film's own captions. */
+body.cinemaRow .filmbar{top:0;bottom:auto;display:flex;align-items:center;gap:18px;background:linear-gradient(#030816e0,transparent);padding:5px var(--gutter) 14px}
+body.cinemaRow .buttons{display:contents}
+body.cinemaRow #pause{order:-1}
+body.cinemaRow .timeline{min-width:0;flex:1;gap:9px}
+body.cinemaRow .timeline span{font-size:12px}
+body.cinemaRow .buttons button{min-width:0;white-space:nowrap;font-size:13px}
+body.cinemaRow:not(.wide) .filmbar{padding-left:calc(var(--gutter) + 130px);padding-right:calc(var(--gutter) + 62px)}
+body.cinemaRow header{padding:5px max(4vw,env(safe-area-inset-right)) 0 max(4vw,env(safe-area-inset-left));background:none}
+@media(orientation:landscape) and (max-width:760px){
+ body.cinemaRow .brand{display:none}
+ body.cinemaRow header{justify-content:flex-end}
+ body.cinemaRow:not(.wide) .filmbar{padding-left:var(--gutter)}
+}
+@media(max-width:600px) and (max-height:600px){
+ body.cinemaRow .filmbar{gap:9px}
+ body.cinemaRow .timeline span,body.cinemaRow .buttons svg{display:none}
+}
 </style>
 <svg style="display:none" aria-hidden="true"><symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="4.5" width="20" height="15" rx="2"/><path d="m3 6 9 7 9-7"/></symbol><symbol id="arr" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol><symbol id="pencil" viewBox="0 0 24 24"><path d="m4 16 13-13 4 4L8 20l-5 1zM14 6l4 4M4 16l4 4"/></symbol><symbol id="hill" viewBox="0 0 80 40"><path d="M3 33h74M8 33l14-17 6 7L43 6l21 27M34 17l5 3 4-4 4 3 4-3M61 33l7-11 7 11M22 29l3-4M16 28l4-5"/><circle cx="60" cy="10" r="4"/></symbol></svg>
 <header><button class="brand" id="home" aria-label="처음으로">C:gnature</button><div class="tools"><button class="quick" id="quick"><svg><use href="#mail"/></svg>롤링페이퍼</button><button id="sound" class="listen" aria-label="배경음악 재생"><i></i><i></i><i></i><i></i><i></i></button></div></header>
@@ -155,11 +201,21 @@ button:disabled{opacity:.6;cursor:wait}.note.mine{outline:2px solid #6683ae;outl
 <div class="hint"><button id="tap"><svg><use href="#mail"/></svg>봉투를 눌러 열어 보세요</button><small>소리와 함께 감상해 주세요</small></div></section>
 <section id="cinema" hidden>
 <div id="question"><small>Our memories</small>함께한 추억을 돌아볼<br>준비 되셨나요?</div>
-<div id="screen" hidden><div id="frames"></div><div class="caption"><small id="season"></small><span id="line"></span></div></div>
-<video id="filmvideo" playsinline hidden></video>
+<div id="player" hidden>
+<div class="filmheading" aria-hidden="true">Our memories</div>
+<video id="filmvideo" playsinline webkit-playsinline preload="none" poster="winter-film.jpg" src="winter-lt-2026.mp4" aria-label="시그니처 겨울 LT 추억 영상"></video>
+<div id="filmstatus" role="status" hidden></div>
+<button id="resume" hidden>▶　재생</button>
+<div class="filmbar">
+<div class="timeline"><span id="elapsed">0:00</span><input id="seek" type="range" min="0" max="63.27" step="0.1" value="0" aria-label="영상 재생 위치"><span id="total">1:03</span></div>
+<div class="buttons">
+<button id="pause">일시정지</button>
+<button id="filmmute" hidden>소리 끄기</button>
+<button id="expand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg><span>전체화면</span></button>
+<button id="skip">건너뛰기<svg><use href="#arr"/></svg></button>
+</div></div></div>
 <div id="verse" hidden><small>The last page</small>이제, 우리 추억의<br>마지막 한 페이지를 펼칠 시간.</div>
-<button class="playback" id="pause">Ⅱ　일시정지</button><button class="skip" id="skip">건너뛰기<svg><use href="#arr"/></svg></button>
-<div class="track"><div id="progress"></div></div></section>
+<button id="introSkip" class="skip">건너뛰기<svg><use href="#arr"/></svg></button></section>
 
 <section id="wall" hidden><div class="wallhead"><div class="tiny">ROLLING PAPER</div><h2>Dear C:gnature</h2><p>시그니처에게 하고 싶은 말을 남겨 주세요.</p></div>
 <form id="gate" class="paper">
@@ -179,5 +235,5 @@ button:disabled{opacity:.6;cursor:wait}.note.mine{outline:2px solid #6683ae;outl
 </main>
 <canvas id="snow" aria-hidden="true"></canvas><audio id="bgm" preload="auto" src="winter.mp3"></audio>
 <dialog id="popup"><div class="paper"><button class="x" id="close" aria-label="닫기">×</button><div id="inside"></div></div></dialog>
-<script src="app.js" defer></script>
+<script src="app.js?v=film3" defer></script>
 </html>
