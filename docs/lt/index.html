@@ -179,6 +179,7 @@ body.cinemaRow header{padding:5px max(4vw,env(safe-area-inset-right)) 0 max(4vw,
  body.cinemaRow .timeline span,body.cinemaRow .buttons svg{display:none}
 }
 </style>
+<link rel="stylesheet" href="guide.css?v=1">
 <svg style="display:none" aria-hidden="true"><symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="4.5" width="20" height="15" rx="2"/><path d="m3 6 9 7 9-7"/></symbol><symbol id="arr" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol><symbol id="pencil" viewBox="0 0 24 24"><path d="m4 16 13-13 4 4L8 20l-5 1zM14 6l4 4M4 16l4 4"/></symbol><symbol id="hill" viewBox="0 0 80 40"><path d="M3 33h74M8 33l14-17 6 7L43 6l21 27M34 17l5 3 4-4 4 3 4-3M61 33l7-11 7 11M22 29l3-4M16 28l4-5"/><circle cx="60" cy="10" r="4"/></symbol></svg>
 <header><button class="brand" id="home" aria-label="처음으로">C:gnature</button><div class="tools"><button class="quick" id="quick"><svg><use href="#mail"/></svg>롤링페이퍼</button><button id="sound" class="listen" aria-label="배경음악 재생"><i></i><i></i><i></i><i></i><i></i></button></div></header>
 <main>
@@ -217,6 +218,46 @@ body.cinemaRow header{padding:5px max(4vw,env(safe-area-inset-right)) 0 max(4vw,
 <div id="verse" hidden><small>The last page</small>이제, 우리 추억의<br>마지막 한 페이지를 펼칠 시간.</div>
 <button id="introSkip" class="skip">건너뛰기<svg><use href="#arr"/></svg></button></section>
 
+<section id="guide" aria-label="동계 LT 안내" hidden>
+<div class="guideStack">
+<article id="guidePaper">
+<div class="guidePage" role="group" aria-label="1 / 3, 모이는 곳" tabindex="-1" hidden>
+<div class="eyebrow">WINTER LT</div><h3 lang="en">Venue</h3><div class="sketch" aria-hidden="true"><div class="guideTrain"></div><svg class="stamp" viewBox="0 0 100 90" stroke="#926b39" fill="none"><circle cx="60" cy="42" r="36"/><circle cx="60" cy="42" r="33" stroke-width=".5"/><circle cx="60" cy="42" r="22" stroke-width=".65"/><defs><path id="up" d="M32 42a28 28 0 0 1 56 0"/><path id="down" d="M29 42a31 31 0 0 0 62 0"/></defs><g fill="#805a28" stroke="none" text-anchor="middle" font-family="Georgia" font-size="8.5" letter-spacing="1.4"><text><textPath href="#up" startOffset="50%">C:GNATURE</textPath></text><text><textPath href="#down" startOffset="50%">SILLIM</textPath></text></g><path d="M43 52 53 37 57 41 64 30 77 52Z M59 38 63 40 67 37 71 42 M1 55q8-5 16 0t16 0 M1 60q8-5 16 0t18 0 M1 65q8-5 16 0t20 0"/><circle cx="52" cy="31" r="2.3"/></svg></div><h4 class="name">공간 햅삐 신림본점</h4><p class="address">서울 관악구 남부순환로 1678 지하 1층</p><a target="_blank" rel="noopener noreferrer" href="https://naver.me/x8EGJCQU"><svg aria-hidden="true" style="width:16px;height:16px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></svg> 네이버 지도에서 보기 <svg aria-hidden="true" style="width:15px;height:15px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+</div>
+<div class="guidePage" role="group" aria-label="2 / 3, 오늘의 일정" tabindex="-1" hidden>
+<div class="eyebrow">WINTER LT</div><h3 lang="en">Schedule</h3><h4>오늘의 일정</h4><div class="times" role="list">
+<div class="slot" role="listitem"><span class="hour">18:00 – 19:00</span><div>집합 및 저녁 식사<small>배달 음식</small></div></div>
+<div class="slot" role="listitem"><span class="hour">19:30 – 20:00</span><div>뒷정리</div></div>
+<div class="slot" role="listitem"><span class="hour">20:00 – 21:30</span><div>레크레이션</div></div>
+<div class="slot" role="listitem"><span class="hour">21:30 – 22:30</span><div>시그니처 어워드!</div></div>
+<div class="slot" role="listitem"><span class="hour">22:30 – 23:00</span><div>뒷정리 및 쉬는 시간<small>주루마블 세팅</small></div></div>
+<div class="slot" role="listitem"><span class="hour">23:00 ~</span><div>주루마블~</div></div></div>
+</div>
+<div class="guidePage" role="group" aria-label="3 / 3, LT 규칙" tabindex="-1" hidden>
+<div class="eyebrow">WINTER LT</div><h3 lang="en">Our Rules</h3><h4>LT 규칙</h4><div class="rules" role="list">
+<div class="rule" role="listitem"><i>01</i><span>싸우지 않기!</span></div>
+<div class="rule" role="listitem"><i>02</i><span>불만사항, 건의사항은 엘준위에게 바로 말하기</span></div>
+<div class="rule" role="listitem"><i>03</i><span>귀가는 첫차 이후로만 가능</span></div>
+<div class="rule" role="listitem"><i>04</i><span>주루마블 끝나기 전까지 취침 금지</span></div>
+<div class="rule" role="listitem"><i>05</i><span>폰 웬만하면 보지 않기 (레크 + 주루마블)</span></div>
+<div class="rule" role="listitem"><i>06</i><span>과음 하기!!!!!!!</span></div>
+<div class="rule" role="listitem"><i>07</i><span>토… 하면 알아서 치우기……….</span></div>
+<div class="rule" role="listitem"><i>08</i><span>엘준위 의견 존중해주기</span></div></div>
+</div>
+<div class="guideActions">
+<button class="guideBack" id="guidePrev" hidden><svg aria-hidden="true"><use href="#arr"/></svg>이전</button>
+<button class="cta" id="guideNext"><svg id="guideMail" aria-hidden="true" hidden><use href="#mail"/></svg><span id="guideLabel">일정 보기</span><svg aria-hidden="true"><use href="#arr"/></svg></button>
+</div>
+<img src="seal.webp" class="guideSeal" alt="">
+</article>
+<nav class="pager" aria-label="안내 페이지">
+<button aria-label="장소"><span></span></button>
+<button aria-label="일정"><span></span></button>
+<button aria-label="규칙"><span></span></button>
+</nav>
+</div>
+</section>
+
 <section id="wall" hidden><div class="wallhead"><div class="tiny">ROLLING PAPER</div><h2>Dear C:gnature</h2><p>시그니처에게 하고 싶은 말을 남겨 주세요.</p></div>
 <form id="gate" class="paper">
 <svg class="mark"><use href="#hill"/></svg>
@@ -235,5 +276,5 @@ body.cinemaRow header{padding:5px max(4vw,env(safe-area-inset-right)) 0 max(4vw,
 </main>
 <canvas id="snow" aria-hidden="true"></canvas><audio id="bgm" preload="auto" src="winter.mp3"></audio>
 <dialog id="popup"><div class="paper"><button class="x" id="close" aria-label="닫기">×</button><div id="inside"></div></div></dialog>
-<script src="app.js?v=film3" defer></script>
+<script src="app.js?v=guide1" defer></script>
 </html>

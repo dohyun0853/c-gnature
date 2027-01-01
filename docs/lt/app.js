@@ -4,6 +4,7 @@ let mode='cover',timer=0,muted=false,playing=false,jumpAt=0,stage='',hideTimer=0
 const player=$('player'),seek=$('seek'),portrait=matchMedia('(orientation:portrait)')
 function view(id){
  if(id!=='wall')clearTimeout(poll);mode=id;for(const el of document.querySelectorAll('main>section'))el.hidden=el.id!==id;
+ document.body.classList.toggle('reading',id==='guide')
  document.body.classList.toggle('dark',['cinema','invite'].includes(id));show('quick',id!=='wall'&&id!=='cinema');show('snow',id!=='wall');scrollTo(0,0)
 }
 function equalizer(){
@@ -134,8 +135,54 @@ function finish(){
  if(mode!=='cinema'||stage==='close')return
  halt();stage='close';show('snow')
  for(const x of ['question','player','introSkip'])show(x,false)
- show('verse');timer=setTimeout(wall,2350)
+ show('verse');timer=setTimeout(()=>openGuide(0),2350)
 }
+const pages=[...document.querySelectorAll('#guide .guidePage')]
+const markers=[...document.querySelectorAll('#guide .pager button')]
+let pageIndex=0,flip
+function openGuide(index){
+ if(index<0||index>=pages.length)return
+ const entering=mode!=='guide'
+ if(!entering&&index===pageIndex)return
+ const direction=index<pageIndex?-1:1
+ pageIndex=index
+ if(entering){halt();view('guide')}
+ pages.forEach((page,i)=>{
+  page.hidden=i!==index
+  if(i===index)markers[i].setAttribute('aria-current','step')
+  else markers[i].removeAttribute('aria-current')
+ })
+ show('guidePrev',index!==0)
+ $('guideMail').toggleAttribute('hidden',index!==pages.length-1)
+ $('guideLabel').textContent=['일정 보기','규칙 보기','편지함 열기'][index]
+ $('guide').scrollTop=0
+ pages[index].focus({preventScroll:true})
+ flip?.cancel()
+ if(motion){
+  flip=$('guidePaper').animate([
+   {opacity:0,transform:entering?'translateY(18px)':`translateX(${direction*28}px) rotateY(${direction*23}deg)`},
+   {opacity:1,transform:'none'}
+  ],{duration:460,easing:'cubic-bezier(.18,.75,.25,1)'})
+ }
+}
+markers.forEach((button,index)=>button.onclick=()=>openGuide(index))
+on('guidePrev',()=>openGuide(pageIndex-1))
+on('guideNext',()=>pageIndex===pages.length-1?wall():openGuide(pageIndex+1))
+$('guide').addEventListener('keydown',e=>{
+ if(e.key==='ArrowLeft')openGuide(pageIndex-1)
+ if(e.key==='ArrowRight')openGuide(pageIndex+1)
+})
+let touchStart
+$('guidePaper').addEventListener('touchstart',e=>{
+ touchStart=e.touches.length===1?e.touches[0]:null
+},{passive:true})
+$('guidePaper').addEventListener('touchend',e=>{
+ if(!touchStart)return
+ const dx=e.changedTouches[0].clientX-touchStart.clientX
+ const dy=e.changedTouches[0].clientY-touchStart.clientY
+ touchStart=null
+ if(Math.abs(dx)>55&&Math.abs(dx)>2*Math.abs(dy))openGuide(pageIndex+(dx<0?1:-1))
+},{passive:true})
 
 const snow=$('snow'),ctx=snow.getContext('2d');let w,h,last=0;
 function resize(){w=innerWidth;h=innerHeight;let d=Math.min(devicePixelRatio,2);snow.width=w*d;snow.height=h*d;ctx.setTransform(d,0,0,d,0,0)}
